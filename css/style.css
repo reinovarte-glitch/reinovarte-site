@@ -1,0 +1,278 @@
+/* =========================================================
+   Teatro-Escola (Re)InovArte — estilos
+   1. Variáveis e base   2. Header   3. Botões
+   4. Página inicial     5. Ingressos  6. Login   7. Portais   8. Compra e cadastro   9. Footer
+   ========================================================= */
+
+/* ===== 1. VARIÁVEIS E BASE ===== */
+:root {
+  --vinho: #4A0F24;      /* cor principal (cortina) */
+  --vinho-escuro: #2A0814;
+  --ouro: #F2B705;       /* destaque (refletor) */
+  --texto: #221A1E;
+  --texto-suave: #6E6468;
+  --fundo: #FBFAF8;
+  --branco: #FFFFFF;
+  --altura-header: 72px;
+  --fonte-titulo: "Bricolage Grotesque", "Arial Black", sans-serif;
+  --fonte-texto: "Literata", Georgia, serif;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { scroll-behavior: smooth; scroll-padding-top: var(--altura-header); }
+
+body {
+  font-family: var(--fonte-texto);
+  line-height: 1.65;
+  color: var(--texto);
+  background: var(--fundo);
+  padding-top: var(--altura-header); /* espaço do header fixo */
+}
+
+img { max-width: 100%; display: block; }
+a { color: inherit; }
+h1, h2, h3 { font-family: var(--fonte-titulo); line-height: 1.15; }
+h1 { font-size: clamp(2rem, 5vw, 3rem); margin-bottom: 1.5rem; }
+h2 { font-size: clamp(1.6rem, 4vw, 2.4rem); margin-bottom: 1.5rem; }
+
+.secao { max-width: 1200px; margin: 0 auto; padding: 4rem 1.25rem; }
+.pagina { min-height: 60vh; }
+
+/* ===== 2. HEADER ===== */
+.header {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+  height: var(--altura-header);
+  background: var(--vinho);
+}
+.header-conteudo {
+  max-width: 1200px; height: 100%; margin: 0 auto; padding: 0 1.25rem;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.logo img { height: 36px; width: auto; }
+
+.menu { display: flex; align-items: center; }
+.menu a {
+  font-family: var(--fonte-titulo); font-weight: 500;
+  color: var(--branco); text-decoration: none; padding: 0 1rem;
+}
+.menu a + a { border-left: 1px solid rgba(255,255,255,.3); } /* separador "|" */
+.menu a:hover, .menu a:focus-visible { color: var(--ouro); }
+
+.menu-botao {
+  display: none; background: none; border: 0;
+  color: var(--branco); font-size: 1.8rem; cursor: pointer;
+}
+
+@media (max-width: 760px) {
+  .menu-botao { display: block; }
+  .menu {
+    display: none; position: absolute; top: var(--altura-header); left: 0; right: 0;
+    flex-direction: column; align-items: stretch; background: var(--vinho);
+  }
+  .menu.aberto { display: flex; }
+  .menu a { padding: 1rem 1.25rem; border-left: 0 !important; border-top: 1px solid rgba(255,255,255,.15); }
+}
+
+/* ===== 3. BOTÕES ===== */
+.botao {
+  display: inline-block; padding: .75rem 1.5rem; border: 0; border-radius: 999px;
+  font-family: var(--fonte-titulo); font-weight: 700; font-size: 1rem;
+  text-decoration: none; cursor: pointer;
+}
+.botao-destaque { background: var(--ouro); color: var(--texto); }
+.botao-destaque:hover { background: #FFCB2E; }
+
+:focus-visible { outline: 3px solid var(--ouro); outline-offset: 3px; }
+
+/* ===== 4. PÁGINA INICIAL ===== */
+
+/* --- Hero --- */
+.hero {
+  position: relative;
+  width: 100%;
+  height: calc(100vh - var(--altura-header));
+  min-height: 420px;
+  background-color: var(--vinho-escuro);
+  background-size: cover;
+  background-position: center;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+  padding-bottom: 3.5rem;
+  text-align: center;
+  color: var(--branco);
+}
+.hero-titulo {
+  position: absolute; top: 50%; left: 1.25rem; right: 1.25rem; transform: translateY(-50%);
+  font-size: clamp(2.4rem, 8vw, 5.5rem); font-weight: 800; margin: 0;
+}
+.hero-botao { font-size: 1.15rem; padding: 1rem 2.5rem; text-transform: uppercase; }
+
+.hero-botao { margin-bottom: 1.25rem; }
+.seta-baixo {
+  font-size: 4rem; line-height: .6; color: var(--ouro); text-decoration: none;
+}
+
+/* --- Cursos --- */
+.cursos-grid {
+  display: grid; gap: 1.25rem;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+}
+.curso-card {
+  min-height: 220px; padding: 1.5rem;
+  background: var(--branco); border-top: 6px solid var(--vinho);
+}
+.curso-card p { color: var(--texto-suave); margin-top: .5rem; }
+
+/* --- Fotos separadoras --- */
+.foto-separador {
+  width: 100%; height: 45vh; min-height: 240px;
+  background-color: var(--vinho-escuro);
+  background-size: cover; background-position: center;
+}
+
+/* --- Sobre --- */
+.sobre p { max-width: 65ch; font-size: 1.1rem; }
+
+/* --- Docentes (carrossel) --- */
+.docentes { max-width: none; background: var(--vinho-escuro); color: var(--branco); }
+.docentes h2 { max-width: 1200px; margin-left: auto; margin-right: auto; }
+
+.carrossel { position: relative; max-width: 1200px; margin: 0 auto; }
+.carrossel { overflow: hidden; }
+.carrossel-trilho {
+  display: flex; gap: 1rem;
+  justify-content: center; /* card ativo sempre no meio; os das pontas são cortados */
+}
+
+.docente-card {
+  flex: 0 0 220px;
+  opacity: .45; transform: scale(.92);
+  transition: opacity .3s, transform .3s;
+}
+.docente-card.ativo { opacity: 1; transform: scale(1); }
+.docente-card img { width: 100%; aspect-ratio: 5 / 7; object-fit: cover; border-radius: 10px; }
+.docente-card h3 { font-size: 1.1rem; margin-top: .75rem; }
+.docente-card p { font-size: .9rem; color: rgba(255,255,255,.7); }
+.docente-card a { font-size: .85rem; color: var(--ouro); }
+
+.carrossel-seta {
+  position: absolute; top: 40%; z-index: 2;
+  width: 44px; height: 44px; border-radius: 50%; border: 0;
+  background: var(--ouro); color: var(--texto); font-size: 1.6rem; cursor: pointer;
+}
+.carrossel-seta.anterior { left: .5rem; }
+.carrossel-seta.proxima { right: .5rem; }
+
+/* ===== 5. INGRESSOS ===== */
+.ingressos-grid {
+  display: grid; gap: 1.5rem;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+}
+.ingresso-card { background: var(--branco); border-radius: 12px; overflow: hidden; box-shadow: 0 2px 10px rgba(74,15,36,.12); }
+.ingresso-card img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.ingresso-info { padding: 1.25rem 1.5rem 1.5rem; }
+.ingresso-data { color: var(--texto-suave); font-size: .9rem; }
+.ingresso-info h3 { margin: .35rem 0 1rem; }
+.ingresso-rodape {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  padding-top: 1rem; border-top: 1px solid #E8E2E4;
+}
+.ingresso-preco { font-family: var(--fonte-titulo); font-weight: 700; font-size: 1.25rem; color: var(--vinho); }
+
+/* ===== 6. LOGIN ===== */
+.login { display: flex; justify-content: center; }
+.login-caixa {
+  width: 100%; max-width: 380px; padding: 2rem;
+  background: var(--branco); border-radius: 12px; box-shadow: 0 2px 10px rgba(74,15,36,.12);
+  display: flex; flex-direction: column; gap: .5rem;
+}
+.login-caixa input { padding: .7rem; border: 1px solid #CFC6C9; border-radius: 6px; font: inherit; margin-bottom: .75rem; }
+.login-aviso { color: var(--vinho); font-size: .9rem; text-align: center; }
+
+/* ===== 7. MINHA CONTA / PORTAIS ===== */
+.conta { display: flex; min-height: calc(100vh - var(--altura-header)); }
+.conta-menu {
+  flex: 0 0 240px; padding: 2rem 1.25rem;
+  background: var(--vinho); color: var(--branco);
+  display: flex; flex-direction: column; gap: .5rem;
+}
+.conta-tipo { font-family: var(--fonte-titulo); font-weight: 700; color: var(--ouro); margin-bottom: 1rem; }
+.conta-menu nav { display: flex; flex-direction: column; margin-bottom: 1.5rem; }
+.conta-menu nav a { padding: .6rem .75rem; border-radius: 6px; text-decoration: none; }
+.conta-menu nav a:hover, .conta-menu nav a.ativo { background: rgba(255,255,255,.12); color: var(--ouro); }
+.conta-menu .botao-texto { color: rgba(255,255,255,.8); text-align: left; }
+
+.conta-conteudo { flex: 1; min-width: 0; padding: 2rem 1.5rem 4rem; max-width: 1100px; }
+.conta-conteudo h2 { font-size: 1.3rem; margin: 2rem 0 .75rem; }
+.conta-conteudo > p { margin-bottom: 1rem; color: var(--texto-suave); }
+
+.tabela-rolagem { overflow-x: auto; background: var(--branco); border-radius: 8px; margin-bottom: 1rem; }
+table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+th, td { padding: .6rem .75rem; text-align: left; border-bottom: 1px solid #EEE7E9; vertical-align: middle; }
+th { font-family: var(--fonte-titulo); background: #F3EDEF; white-space: nowrap; }
+td input, td select { width: 100%; min-width: 90px; padding: .4rem; border: 1px solid #D9D0D3; border-radius: 4px; font: inherit; }
+
+.botao-texto { background: none; border: 0; padding: .25rem 0; font: inherit; color: var(--vinho); text-decoration: underline; cursor: pointer; }
+
+@media (max-width: 760px) {
+  .conta { flex-direction: column; }
+  .conta-menu { flex: none; padding: 1rem; }
+  .conta-menu nav { flex-direction: row; overflow-x: auto; margin-bottom: .5rem; }
+  .conta-menu nav a { white-space: nowrap; }
+}
+
+/* --- Pagamentos em colunas --- */
+.seletor-pagamento { padding: .5rem .75rem; font: inherit; border: 1px solid #CFC6C9; border-radius: 6px; margin-bottom: .5rem; }
+.colunas-pagamento { display: grid; grid-template-columns: 1fr 1fr; }
+.colunas-pagamento > div { padding: 0 1.5rem 0 0; }
+.colunas-pagamento > div + div { padding: 0 0 0 1.5rem; border-left: 2px solid var(--vinho); }
+.colunas-pagamento h2 { text-align: center; }
+.cartao {
+  background: var(--branco); border-radius: 8px; padding: 1rem; margin-bottom: .75rem;
+  display: grid; gap: .4rem; box-shadow: 0 1px 4px rgba(74,15,36,.1);
+}
+.cartao label { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: .5rem; font-size: .95rem; }
+.cartao label span { color: var(--texto-suave); }
+.cartao input, .cartao select { padding: .35rem; border: 1px solid #D9D0D3; border-radius: 4px; font: inherit; min-width: 0; }
+.vazio { color: var(--texto-suave); text-align: center; margin: 1rem 0; }
+
+@media (max-width: 900px) {
+  .colunas-pagamento { grid-template-columns: 1fr; }
+  .colunas-pagamento > div, .colunas-pagamento > div + div { padding: 0; border-left: 0; }
+}
+
+/* ===== 8. COMPRA E CADASTRO ===== */
+.login-rodape { font-size: .9rem; text-align: center; color: var(--texto-suave); }
+.compra-grid { display: grid; gap: 2rem; grid-template-columns: 1fr 1fr; align-items: start; }
+.compra-grid .login-caixa { max-width: none; }
+.compra-formas { border: 0; display: grid; gap: .4rem; margin: .5rem 0; }
+.compra-formas legend { margin-bottom: .4rem; }
+.compra-total { font-size: 1.2rem; margin: .5rem 0; }
+.compra-ok { margin: 0 auto; text-align: center; align-items: center; }
+@media (max-width: 760px) { .compra-grid { grid-template-columns: 1fr; } }
+
+/* ===== 9. FOOTER ===== */
+.footer { background: var(--vinho-escuro); color: rgba(255,255,255,.85); padding: 3rem 1.25rem 1.5rem; }
+.footer-conteudo {
+  max-width: 1200px; margin: 0 auto;
+  display: grid; gap: 2rem; grid-template-columns: 2fr 1fr 1fr;
+}
+.footer-marca img { height: 36px; width: auto; margin-bottom: 1rem; }
+.footer-marca p { max-width: 40ch; }
+.footer-redes { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 1rem; }
+.footer-redes a { color: var(--ouro); display: inline-flex; }
+.footer-redes a:hover { color: var(--branco); }
+.footer-bloco h3 { color: var(--branco); margin-bottom: .75rem; }
+.footer-copy {
+  max-width: 1200px; margin: 2.5rem auto 0; padding-top: 1.25rem;
+  border-top: 1px solid rgba(255,255,255,.2); font-size: .85rem; text-align: center;
+}
+
+@media (max-width: 760px) {
+  .footer-conteudo { grid-template-columns: 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .docente-card { transition: none; }
+}
