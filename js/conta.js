@@ -101,7 +101,7 @@ function tabela({ chave, campos, filtro = () => true, editavel = false, excluir 
 // Monta uma aba: título + blocos (texto HTML ou tabelas)
 function aba(titulo, ...blocos) {
   conteudo.innerHTML = `<h1>${titulo}</h1>`;
-  blocos.flat().forEach((b) => {
+  blocos.flat(Infinity).forEach((b) => {
     if (typeof b === "string") conteudo.insertAdjacentHTML("beforeend", b);
     else conteudo.append(b);
   });
@@ -115,8 +115,11 @@ function colunasPagamento(opcoes) {
   [["Pendentes", "Pendente"], ["Realizados", "Pago"]].forEach(([titulo, status]) => {
     const coluna = document.createElement("div");
     coluna.innerHTML = `<h2>${titulo}</h2>`;
+    const pendente = status === "Pendente";
     coluna.append(tabela({
       ...opcoes, cartoes: true,
+      editavel: opcoes.editavel && pendente,   // realizados só são mostrados
+      excluir: opcoes.excluir && pendente,
       filtro: (p) => p.status === status && (opcoes.filtro || (() => true))(p),
       novo: opcoes.novo && status === "Pendente" ? opcoes.novo : null,
     }));
@@ -142,6 +145,7 @@ const CAMPOS = {
   avisos:     [["data", "Data", "date"], ["cursoId", "Curso", "curso"], ["texto", "Aviso", "text"]],
   pagamentos: [["alunoId", "Aluno", "aluno"], ["descricao", "Descrição", "text"], ["valor", "Valor (R$)", "number"],
                ["vencimento", "Vencimento", "date"], ["status", "Status", ["Pendente", "Pago"]]],
+  matriculas: [["nome", "Nome"], ["data", "Data", "date"], ["cursoId", "Curso", "curso"], ["plano", "Modalidade"], ["materias", "Matérias"]],
   salarios:   [["docenteId", "Professor", "docente"], ["descricao", "Descrição", "text"], ["valor", "Valor (R$)", "number"],
                ["vencimento", "Vencimento", "date"], ["status", "Status", ["Pendente", "Pago"]]],
 };
@@ -158,7 +162,9 @@ const ABAS = [
         tabela({ chave: "compras", campos: [["titulo", "Evento"], ["data", "Data", "date"]], filtro: (c) => c.email === usuario.email && !futuras(c) }),
         "<h2>Transações recentes</h2>",
         `<p>${minhas.length} compra(s), total de ${formatar.dinheiro(minhas.reduce((s, c) => s + c.valor, 0))}.</p>`,
-        tabela({ chave: "compras", campos: [["data", "Data", "date"], ["titulo", "Item"], ["quantidade", "Qtd."], ["valor", "Valor (R$)"]], filtro: (c) => c.email === usuario.email }));
+        tabela({ chave: "compras", campos: [["data", "Data", "date"], ["titulo", "Item"], ["quantidade", "Qtd."], ["valor", "Valor (R$)"]], filtro: (c) => c.email === usuario.email }),
+        "<h2>Minhas matrículas</h2>",
+        tabela({ chave: "matriculas", campos: CAMPOS.matriculas.slice(1), filtro: (m) => m.email === usuario.email }));
   } },
 
   /* --- Portal do Aluno --- */
@@ -170,11 +176,7 @@ const ABAS = [
       aba("Grade horária", tabela({ chave: "grade", campos: CAMPOS.grade, filtro: (g) => g.cursoId === aluno.cursoId }));
   } },
   { id: "notas", titulo: "Notas e faltas", tipos: ["aluno"], abrir() {
-      aba("Notas e faltas",
-        "<h2>Notas</h2>",
-        tabela({ chave: "alunos", campos: [["cursoId", "Curso", "curso"], ["nota", "Nota"]], filtro: (a) => a.id === aluno.id }),
-        "<h2>Faltas</h2>",
-        tabela({ chave: "alunos", campos: [["cursoId", "Curso", "curso"], ["faltas", "Faltas"]], filtro: (a) => a.id === aluno.id }));
+      aba("Notas e faltas", tabela({ chave: "alunos", campos: [["cursoId", "Curso", "curso"], ["nota", "Nota"], ["faltas", "Faltas"]], filtro: (a) => a.id === aluno.id }));
   } },
   { id: "avisos-aluno", titulo: "Avisos", tipos: ["aluno"], abrir() {
       aba("Avisos",
@@ -208,8 +210,8 @@ const ABAS = [
   ...[
     ["ingressos", "Ingressos e eventos", [["titulo", "Título", "text"], ["data", "Data", "date"], ["hora", "Hora", "time"], ["preco", "Preço (R$)", "number"], ["foto", "Foto (caminho)", "text"]],
       () => ({ titulo: "Novo evento", data: hoje, hora: "20:00", preco: 0, foto: "img/espetaculo-1.jpg" })],
-    ["cursos", "Cursos", [["nome", "Nome", "text"], ["descricao", "Descrição", "text"], ["docenteId", "Docente", "docente"]],
-      () => ({ nome: "Novo curso", descricao: "", docenteId: 1 })],
+    ["cursos", "Cursos", [["nome", "Nome", "text"], ["descricao", "Descrição", "text"], ["horario", "Horário", "text"], ["docenteId", "Docente", "docente"]],
+      () => ({ nome: "Novo curso", descricao: "", horario: "", docenteId: 1 })],
     ["docentes", "Docentes", [["nome", "Nome", "text"], ["area", "Área", "text"], ["foto", "Foto (caminho)", "text"], ["rede", "Rede social (link)", "text"]],
       () => ({ nome: "Novo docente", area: "", foto: "img/docente.jpg", rede: "" })],
     ["grade", "Grade horária", CAMPOS.grade, () => ({ cursoId: 1, dia: "Segunda", horario: "", sala: "" })],
@@ -217,6 +219,25 @@ const ABAS = [
     id: "dir-" + chave, titulo, tipos: ["direcao"],
     abrir: () => aba(titulo, tabela({ chave, campos, novo, editavel: true, excluir: true })),
   })),
+
+  { id: "dir-materias", titulo: "Modalidades e matérias", tipos: ["direcao"], abrir() {
+      aba("Modalidades e matérias",
+        "<p>Marque como disponíveis as matérias do semestre. Na matrícula, cada modalidade só deixa escolher o número de matérias definido aqui (0 = escolha livre).</p>",
+        porTurma(db.ler("cursos").map((c) => c.id), (cursoId) => [
+          "<h3>Modalidades</h3>",
+          tabela({ chave: "planos", editavel: true, excluir: true, filtro: (p) => p.cursoId === cursoId,
+            campos: [["nome", "Modalidade", "text"], ["valor", "Valor (R$)", "number"], ["unidade", "Por", ["mês", "parcela", ""]], ["materias", "Nº de matérias", "number"]],
+            novo: () => ({ cursoId, nome: "Nova modalidade", valor: 0, unidade: "mês", materias: 1 }) }),
+          "<h3>Matérias</h3>",
+          tabela({ chave: "materias", editavel: true, excluir: true, filtro: (m) => m.cursoId === cursoId,
+            campos: [["nome", "Matéria", "text"], ["disponivel", "Disponível no semestre", ["Sim", "Não"]]],
+            novo: () => ({ cursoId, nome: "Nova matéria", disponivel: "Sim" }) }),
+        ]));
+  } },
+
+  { id: "dir-matriculas", titulo: "Matrículas", tipos: ["direcao"], abrir() {
+      aba("Matrículas", tabela({ chave: "matriculas", campos: CAMPOS.matriculas, excluir: true }));
+  } },
 
   { id: "dir-turmas", titulo: "Turmas, notas e faltas", tipos: ["direcao"], abrir() {
       aba("Turmas, notas e faltas", "<p>Para trocar um aluno de turma, mude o curso dele.</p>",

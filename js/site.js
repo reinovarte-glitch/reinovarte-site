@@ -5,11 +5,27 @@
    ========================================================= */
 
 /* ===== 1. CURSOS (index.html) ===== */
+// Texto do preço de um plano (valor 0 = a consultar)
+function precoPlano(plano) {
+  if (!plano.valor) return "Valor a consultar";
+  return formatar.dinheiro(plano.valor) + (plano.unidade ? ` por ${plano.unidade}` : "");
+}
+
 const listaCursos = document.getElementById("lista-cursos");
 if (listaCursos) {
-  listaCursos.innerHTML = db.ler("cursos").map((c) => `
-    <div class="curso-card"><h3>${c.nome}</h3><p>${c.descricao}</p></div>
-  `).join("");
+  const planos = db.ler("planos");
+  listaCursos.innerHTML = db.ler("cursos").map((c) => {
+    const valores = planos.filter((p) => p.cursoId === c.id && p.valor).map((p) => p.valor);
+    const preco = valores.length ? `A partir de ${formatar.dinheiro(Math.min(...valores))}` : "Valor a consultar";
+    return `
+      <div class="curso-card">
+        <h3>${c.nome}</h3>
+        <p>${c.descricao}</p>
+        <p class="curso-horario">${c.horario}</p>
+        <p class="curso-preco">${preco}</p>
+        <a href="matricula.html?curso=${c.id}" class="botao botao-destaque">Matricule-se</a>
+      </div>`;
+  }).join("");
 }
 
 
@@ -170,4 +186,96 @@ if (areaCompra) {
         </div>`;
     });
   }
+}
+
+
+/* ===== 7. MATRÍCULA (matricula.html?curso=N) =====
+   Curso → plano → matérias. O plano limita quantas matérias podem ser escolhidas,
+   e só aparecem as matérias que a Direção marcou como disponíveis. */
+const areaMatricula = document.getElementById("matricula");
+if (areaMatricula) {
+  const cursos = db.ler("cursos");
+  const escolha = {
+    cursoId: Number(new URLSearchParams(location.search).get("curso")) || cursos[0].id,
+    planoId: null,
+    materias: [],
+  };
+
+  function desenharMatricula() {
+    const planos = db.ler("planos").filter((p) => p.cursoId === escolha.cursoId);
+    if (!planos.some((p) => p.id === escolha.planoId)) escolha.planoId = planos[0]?.id;
+    const plano = planos.find((p) => p.id === escolha.planoId);
+    const disponiveis = db.ler("materias").filter((m) => m.cursoId === escolha.cursoId && m.disponivel === "Sim");
+    const curso = cursos.find((c) => c.id === escolha.cursoId);
+
+    // quantas matérias precisa escolher (0 = escolha livre, mínimo 1)
+    const limite = plano?.materias ? Math.min(plano.materias, disponiveis.length) : disponiveis.length;
+    const exigido = plano?.materias ? limite : Math.min(1, disponiveis.length);
+    escolha.materias = escolha.materias.filter((id) => disponiveis.some((m) => m.id === id)).slice(0, limite);
+    const completo = plano && escolha.materias.length >= exigido;
+
+    areaMatricula.innerHTML = `
+      <h1>Matrícula</h1>
+      <div class="login-caixa matricula-caixa">
+        <label for="curso">Curso</label>
+        <select id="curso">${cursos.map((c) => `<option value="${c.id}" ${c.id === escolha.cursoId ? "selected" : ""}>${c.nome}</option>`).join("")}</select>
+        <p class="curso-horario">${curso.horario}</p>
+
+        <fieldset class="compra-formas">
+          <legend>Modalidade</legend>
+          ${planos.map((p) => `
+            <label><input type="radio" name="plano" value="${p.id}" ${p.id === escolha.planoId ? "checked" : ""}>
+              ${p.nome} – ${precoPlano(p)}</label>`).join("") || "<p>Nenhuma modalidade cadastrada.</p>"}
+        </fieldset>
+
+        ${disponiveis.length ? `
+        <fieldset class="compra-formas">
+          <legend>Matérias ${plano?.materias ? `(escolha ${limite})` : "(escolha quantas quiser)"}</legend>
+          ${disponiveis.map((m) => {
+            const marcada = escolha.materias.includes(m.id);
+            const bloqueada = !marcada && escolha.materias.length >= limite;
+            return `<label class="${bloqueada ? "bloqueada" : ""}"><input type="checkbox" value="${m.id}" ${marcada ? "checked" : ""} ${bloqueada ? "disabled" : ""}> ${m.nome}</label>`;
+          }).join("")}
+        </fieldset>
+        <p class="login-rodape">${escolha.materias.length} de ${plano?.materias ? limite : "quantas quiser"} selecionada(s)</p>` : ""}
+
+        <p class="compra-total">${plano ? precoPlano(plano) : ""}</p>
+        <button class="botao botao-destaque" id="confirmar" ${completo ? "" : "disabled"}>Confirmar matrícula</button>
+      </div>`;
+  }
+
+  areaMatricula.addEventListener("change", (e) => {
+    if (e.target.id === "curso") { escolha.cursoId = Number(e.target.value); escolha.materias = []; }
+    if (e.target.name === "plano") escolha.planoId = Number(e.target.value);
+    if (e.target.type === "checkbox") {
+      const id = Number(e.target.value);
+      escolha.materias = e.target.checked ? [...escolha.materias, id] : escolha.materias.filter((x) => x !== id);
+    }
+    desenharMatricula();
+  });
+
+  areaMatricula.addEventListener("click", (e) => {
+    if (e.target.id !== "confirmar") return;
+    const usuario = auth.usuario();
+    if (!usuario) {
+      location.href = "login.html?voltar=" + encodeURIComponent(`matricula.html?curso=${escolha.cursoId}`);
+      return;
+    }
+    const plano = db.ler("planos").find((p) => p.id === escolha.planoId);
+    const nomes = db.ler("materias").filter((m) => escolha.materias.includes(m.id)).map((m) => m.nome);
+    const matriculas = db.ler("matriculas");
+    matriculas.push({
+      id: db.novoId(matriculas), email: usuario.email, nome: usuario.nome, cursoId: escolha.cursoId,
+      plano: plano.nome, materias: nomes.join(", "), valor: plano.valor, data: new Date().toISOString().slice(0, 10),
+    });
+    db.salvar("matriculas", matriculas);
+    areaMatricula.innerHTML = `
+      <div class="login-caixa compra-ok">
+        <h1>Matrícula enviada</h1>
+        <p>${cursos.find((c) => c.id === escolha.cursoId).nome}, ${plano.nome}${nomes.length ? `: ${nomes.join(", ")}` : ""}.</p>
+        <a href="conta.html" class="botao botao-destaque">Ir para minha conta</a>
+      </div>`;
+  });
+
+  desenharMatricula();
 }

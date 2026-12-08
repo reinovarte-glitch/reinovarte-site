@@ -28,7 +28,10 @@ body {
   color: var(--texto);
   background: var(--fundo);
   padding-top: var(--altura-header); /* espaço do header fixo */
+  min-height: 100vh;
+  display: flex; flex-direction: column; /* footer sempre no fim da página */
 }
+main { flex: 1; }
 
 img { max-width: 100%; display: block; }
 a { color: inherit; }
@@ -121,7 +124,11 @@ h2 { font-size: clamp(1.6rem, 4vw, 2.4rem); margin-bottom: 1.5rem; }
   min-height: 220px; padding: 1.5rem;
   background: var(--branco); border-top: 6px solid var(--vinho);
 }
+.curso-card { display: flex; flex-direction: column; }
 .curso-card p { color: var(--texto-suave); margin-top: .5rem; }
+.curso-card .botao { margin-top: auto; align-self: flex-start; }
+.curso-card .curso-preco { color: var(--vinho); font-family: var(--fonte-titulo); font-weight: 700; margin-bottom: 1rem; }
+.curso-horario { font-size: .9rem; }
 
 /* --- Fotos separadoras --- */
 .foto-separador {
@@ -202,7 +209,8 @@ h2 { font-size: clamp(1.6rem, 4vw, 2.4rem); margin-bottom: 1.5rem; }
 .conta-menu nav a:hover, .conta-menu nav a.ativo { background: rgba(255,255,255,.12); color: var(--ouro); }
 .conta-menu .botao-texto { color: rgba(255,255,255,.8); text-align: left; }
 
-.conta-conteudo { flex: 1; min-width: 0; padding: 2rem 1.5rem 4rem; max-width: 1100px; }
+.conta-conteudo { flex: 1; min-width: 0; padding: 2rem 1.5rem 4rem; display: flex; flex-direction: column; }
+.conta-conteudo h3 { font-size: 1.05rem; margin: 1rem 0 .5rem; color: var(--texto-suave); }
 .conta-conteudo h2 { font-size: 1.3rem; margin: 2rem 0 .75rem; }
 .conta-conteudo > p { margin-bottom: 1rem; color: var(--texto-suave); }
 
@@ -223,10 +231,13 @@ td input, td select { width: 100%; min-width: 90px; padding: .4rem; border: 1px 
 
 /* --- Pagamentos em colunas --- */
 .seletor-pagamento { padding: .5rem .75rem; font: inherit; border: 1px solid #CFC6C9; border-radius: 6px; margin-bottom: .5rem; }
-.colunas-pagamento { display: grid; grid-template-columns: 1fr 1fr; }
-.colunas-pagamento > div { padding: 0 1.5rem 0 0; }
-.colunas-pagamento > div + div { padding: 0 0 0 1.5rem; border-left: 2px solid var(--vinho); }
+.seletor-pagamento { align-self: center; }
+.colunas-pagamento { flex: 1; display: grid; grid-template-columns: 1fr 1fr; }
+.colunas-pagamento > div { padding: 0 1.5rem; }
+.colunas-pagamento > div + div { border-left: 2px solid var(--vinho); }
 .colunas-pagamento h2 { text-align: center; }
+.colunas-pagamento .tabela-caixa { max-width: 440px; margin: 0 auto; display: flex; flex-direction: column; }
+.colunas-pagamento .tabela-caixa > .botao { align-self: center; }
 .cartao {
   background: var(--branco); border-radius: 8px; padding: 1rem; margin-bottom: .75rem;
   display: grid; gap: .4rem; box-shadow: 0 1px 4px rgba(74,15,36,.1);
@@ -239,6 +250,7 @@ td input, td select { width: 100%; min-width: 90px; padding: .4rem; border: 1px 
 @media (max-width: 900px) {
   .colunas-pagamento { grid-template-columns: 1fr; }
   .colunas-pagamento > div, .colunas-pagamento > div + div { padding: 0; border-left: 0; }
+  .colunas-pagamento > div + div { border-top: 2px solid var(--vinho); margin-top: 1.5rem; }
 }
 
 /* ===== 8. COMPRA E CADASTRO ===== */
@@ -250,6 +262,11 @@ td input, td select { width: 100%; min-width: 90px; padding: .4rem; border: 1px 
 .compra-total { font-size: 1.2rem; margin: .5rem 0; }
 .compra-ok { margin: 0 auto; text-align: center; align-items: center; }
 @media (max-width: 760px) { .compra-grid { grid-template-columns: 1fr; } }
+
+.matricula-caixa { max-width: 560px; margin: 0 auto; }
+.matricula-caixa select { padding: .7rem; border: 1px solid #CFC6C9; border-radius: 6px; font: inherit; }
+.compra-formas label.bloqueada { color: var(--texto-suave); opacity: .6; }
+.botao:disabled { opacity: .5; cursor: not-allowed; }
 
 /* ===== 9. FOOTER ===== */
 .footer { background: var(--vinho-escuro); color: rgba(255,255,255,.85); padding: 3rem 1.25rem 1.5rem; }
