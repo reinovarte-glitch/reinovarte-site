@@ -1,16 +1,11 @@
 /* =========================================================
    PÁGINAS PÚBLICAS
-   1. Cursos   2. Carrossel de docentes   3. Ingressos   4. Login
-   Cada bloco só roda se o elemento existir na página.
+   1. Cursos   2. Carrossel de docentes   3. Lista de eventos   4. Página do evento
+   5. Login   6. Cadastro   7. Matrícula
+   Cada bloco só roda se o elemento dele existir na página.
    ========================================================= */
 
 /* ===== 1. CURSOS (index.html) ===== */
-// Texto do preço de um plano (valor 0 = a consultar)
-function precoPlano(plano) {
-  if (!plano.valor) return "Valor a consultar";
-  return formatar.dinheiro(plano.valor) + (plano.unidade ? ` por ${plano.unidade}` : "");
-}
-
 const listaCursos = document.getElementById("lista-cursos");
 if (listaCursos) {
   const planos = db.ler("planos");
@@ -19,9 +14,9 @@ if (listaCursos) {
     const preco = valores.length ? `A partir de ${formatar.dinheiro(Math.min(...valores))}` : "Valor a consultar";
     return `
       <div class="curso-card">
-        <h3>${c.nome}</h3>
-        <p>${c.descricao}</p>
-        <p class="curso-horario">${c.horario}</p>
+        <h3>${escapar(c.nome)}</h3>
+        <p>${escapar(c.descricao)}</p>
+        <p class="curso-horario">${escapar(c.horario)}</p>
         <p class="curso-preco">${preco}</p>
         <a href="matricula.html?curso=${c.id}" class="botao botao-destaque">Matricule-se</a>
       </div>`;
@@ -29,8 +24,7 @@ if (listaCursos) {
 }
 
 
-/* ===== 2. CARROSSEL CÍCLICO DE DOCENTES (index.html) =====
-   Sempre mostra 7 cards com o atual no centro; ao chegar no fim, volta ao início. */
+/* ===== 2. CARROSSEL CÍCLICO DE DOCENTES (index.html) ===== */
 const trilho = document.getElementById("docentes-trilho");
 if (trilho) {
   const docentes = db.ler("docentes");
@@ -43,10 +37,10 @@ if (trilho) {
       const d = docentes[(((atual + desloc) % n) + n) % n];
       html += `
         <div class="docente-card ${desloc === 0 ? "ativo" : ""}">
-          <img src="${d.foto}" alt="Foto de ${d.nome}">
-          <h3>${d.nome}</h3>
-          <p>${d.area}</p>
-          ${d.rede ? `<a href="${d.rede}" target="_blank" rel="noopener">Rede social</a>` : ""}
+          <img src="${escapar(d.foto)}" alt="Foto de ${escapar(d.nome)}">
+          <h3>${escapar(d.nome)}</h3>
+          <p>${escapar(d.area)}</p>
+          ${d.rede ? `<a href="${escapar(d.rede)}" target="_blank" rel="noopener">Rede social</a>` : ""}
         </div>`;
     }
     trilho.innerHTML = html;
@@ -58,32 +52,143 @@ if (trilho) {
 }
 
 
-/* ===== 3. INGRESSOS (ingressos.html) ===== */
+/* ===== 3. LISTA DE EVENTOS (ingressos.html) =====
+   Só aparecem eventos com sessões futuras. */
+const sessoesFuturas = (eventoId) => db.ler("sessoes")
+  .filter((s) => s.eventoId === eventoId && s.data >= hoje)
+  .sort((a, b) => (a.data + a.inicio).localeCompare(b.data + b.inicio));
+
 const listaIngressos = document.getElementById("lista-ingressos");
 if (listaIngressos) {
-  listaIngressos.innerHTML = db.ler("ingressos").map((ing) => {
-    const futuras = eventos.futuras(ing);
-    const datas = futuras.slice(0, 3).map((s) => `<li>${formatar.data(s.data)} – ${eventos.horario(s)}</li>`).join("")
-      + (futuras.length > 3 ? `<li>+ ${futuras.length - 3} data${futuras.length - 3 > 1 ? "s" : ""}</li>` : "");
+  listaIngressos.innerHTML = db.ler("eventos").map((ev) => {
+    const sessoes = sessoesFuturas(ev.id);
+    if (!sessoes.length) return "";
+    const quando = sessoes.length > 1
+      ? `${sessoes.length} sessões a partir de ${formatar.data(sessoes[0].data)}`
+      : `${formatar.data(sessoes[0].data)}, ${sessoes[0].inicio}`;
     return `
-    <div class="ingresso-card">
-      <img src="${ing.foto}" alt="">
-      <div class="ingresso-info">
-        <ul class="ingresso-datas">${datas || "<li>Vendas encerradas</li>"}</ul>
-        <h3>${ing.titulo}</h3>
-        ${ing.sinopse ? `<p class="ingresso-sinopse">${ing.sinopse}</p>` : ""}
-        ${ing.lugarMarcado === "Sim" ? `<p class="ingresso-tag">Lugar marcado</p>` : ""}
-        <div class="ingresso-rodape">
-          <span class="ingresso-preco">${formatar.dinheiro(ing.preco)}</span>
-          ${futuras.length ? `<a href="compra.html?id=${ing.id}" class="botao botao-destaque">Comprar ingresso</a>` : ""}
+      <a class="ingresso-card" href="evento.html?id=${ev.id}">
+        <img src="${escapar(ev.foto)}" alt="">
+        <div class="ingresso-info">
+          <p class="ingresso-data">${quando}</p>
+          <h3>${escapar(ev.titulo)}</h3>
+          <div class="ingresso-rodape">
+            <span class="ingresso-preco">${formatar.dinheiro(ev.preco)}</span>
+            <span class="botao botao-destaque">Ver evento</span>
+          </div>
         </div>
-      </div>
-    </div>`;
-  }).join("") || "<p>Nenhum ingresso disponível no momento.</p>";
+      </a>`;
+  }).join("") || "<p>Nenhum evento com ingressos à venda no momento.</p>";
 }
 
 
-/* ===== 4. LOGIN (login.html) =====
+/* ===== 4. PÁGINA DO EVENTO (evento.html?id=N) =====
+   Sinopse, escolha da sessão e, se tiver lugar marcado, o mapa de assentos. */
+const areaEvento = document.getElementById("evento");
+if (areaEvento) {
+  const id = Number(new URLSearchParams(location.search).get("id"));
+  const ev = db.ler("eventos").find((e) => e.id === id);
+  const sessoes = ev ? sessoesFuturas(ev.id) : [];
+  const marcado = ev?.lugarMarcado === "Sim";
+  const escolha = { sessaoId: sessoes[0]?.id, assentos: [], quantidade: 1 };
+
+  const ocupados = () => db.ler("compras")
+    .filter((c) => c.sessaoId === escolha.sessaoId)
+    .flatMap((c) => c.assentos.split(",").map((a) => a.trim()).filter(Boolean));
+
+  function mapaAssentos() {
+    const tomados = ocupados();
+    let html = `<div class="palco">Palco</div><div class="assentos" style="--colunas:${ev.assentosPorFileira}">`;
+    for (let f = 0; f < ev.fileiras; f++) {
+      const letra = String.fromCharCode(65 + f);
+      html += `<span class="fileira">${letra}</span>`;
+      for (let n = 1; n <= ev.assentosPorFileira; n++) {
+        const lugar = letra + n;
+        const estado = tomados.includes(lugar) ? "ocupado" : escolha.assentos.includes(lugar) ? "escolhido" : "";
+        html += `<button class="assento ${estado}" data-assento="${lugar}" ${estado === "ocupado" ? "disabled" : ""} aria-label="Assento ${lugar}">${n}</button>`;
+      }
+    }
+    return html + `</div>
+      <p class="assentos-legenda"><span class="assento"></span> Livre <span class="assento escolhido"></span> Escolhido <span class="assento ocupado"></span> Ocupado</p>`;
+  }
+
+  function desenharEvento() {
+    const qtd = marcado ? escolha.assentos.length : escolha.quantidade;
+    areaEvento.innerHTML = `
+      <div class="evento-capa"><img src="${escapar(ev.foto)}" alt=""></div>
+      <div class="evento-grid">
+        <div>
+          <h1>${escapar(ev.titulo)}</h1>
+          <p class="evento-sinopse">${escapar(ev.sinopse)}</p>
+          <p class="ingresso-preco">${formatar.dinheiro(ev.preco)} por ingresso</p>
+        </div>
+
+        <div class="login-caixa">
+          <fieldset class="opcoes">
+            <legend>Escolha a sessão</legend>
+            ${sessoes.map((s) => `
+              <label><input type="radio" name="sessao" value="${s.id}" ${s.id === escolha.sessaoId ? "checked" : ""}>
+                ${DIAS[new Date(s.data + "T12:00").getDay()]}, ${formatar.data(s.data)}, ${s.inicio} às ${s.fim}</label>`).join("")}
+          </fieldset>
+
+          ${marcado ? `<h2 class="subtitulo">Escolha os assentos</h2>${mapaAssentos()}
+            <p>${escolha.assentos.length ? `Assentos: ${escolha.assentos.join(", ")}` : "Toque nos assentos livres para escolher."}</p>`
+          : `<label for="quantidade">Quantidade</label>
+             <input id="quantidade" type="number" min="1" max="10" value="${escolha.quantidade}">`}
+
+          <p class="compra-total">Total: ${formatar.dinheiro(ev.preco * qtd)}</p>
+          <button class="botao botao-destaque" id="comprar" ${qtd ? "" : "disabled"}>Comprar ingresso</button>
+        </div>
+      </div>`;
+  }
+
+  if (!ev || !sessoes.length) {
+    areaEvento.innerHTML = `<h1>Evento indisponível</h1><p><a href="ingressos.html">Ver eventos com ingressos à venda</a></p>`;
+  } else {
+    areaEvento.addEventListener("change", (e) => {
+      if (e.target.name === "sessao") { escolha.sessaoId = Number(e.target.value); escolha.assentos = []; desenharEvento(); }
+      if (e.target.id === "quantidade") { escolha.quantidade = Math.min(10, Math.max(1, Number(e.target.value) || 1)); desenharEvento(); }
+    });
+
+    areaEvento.addEventListener("click", async (e) => {
+      const lugar = e.target.dataset.assento;
+      if (lugar) {
+        escolha.assentos = escolha.assentos.includes(lugar)
+          ? escolha.assentos.filter((a) => a !== lugar)
+          : [...escolha.assentos, lugar];
+        return desenharEvento();
+      }
+      if (e.target.id !== "comprar") return;
+
+      const usuario = auth.usuario();
+      if (!usuario) { location.href = "login.html?voltar=" + encodeURIComponent(`evento.html?id=${id}`); return; }
+
+      const qtd = marcado ? escolha.assentos.length : escolha.quantidade;
+      const sessao = sessoes.find((s) => s.id === escolha.sessaoId);
+      const descricao = `Ingresso: ${ev.titulo} (${qtd}×${marcado ? ", " + escolha.assentos.join(", ") : ""})`;
+      const forma = await pagar(`${descricao}, ${formatar.data(sessao.data)} às ${sessao.inicio}`, ev.preco * qtd);
+      if (!forma) return;
+
+      const compras = db.ler("compras");
+      compras.push({ id: db.novoId(compras), email: usuario.email, nome: usuario.nome, eventoId: ev.id, sessaoId: sessao.id,
+        quantidade: qtd, assentos: escolha.assentos.join(", "), valor: ev.preco * qtd, presenca: "Pendente" });
+      db.salvar("compras", compras);
+      registrarTransacao(usuario.email, descricao, ev.preco * qtd, forma);
+
+      areaEvento.innerHTML = `
+        <div class="login-caixa compra-ok">
+          <h1>Compra confirmada</h1>
+          <p>${escapar(ev.titulo)}, ${formatar.data(sessao.data)} às ${sessao.inicio}${marcado ? `. Assentos ${escolha.assentos.join(", ")}` : ""}.</p>
+          <a href="conta.html#eventos" class="botao botao-destaque">Ver meus eventos</a>
+        </div>`;
+    });
+
+    desenharEvento();
+  }
+}
+
+
+/* ===== 5. LOGIN (login.html) =====
    Se veio de outra página (ex.: compra), volta para ela depois de entrar. */
 const formLogin = document.getElementById("form-login");
 if (formLogin) {
@@ -97,8 +202,7 @@ if (formLogin) {
 }
 
 
-/* ===== 5. CADASTRO (cadastro.html) =====
-   Toda conta nova é do tipo Visitante. */
+/* ===== 6. CADASTRO (cadastro.html) — toda conta nova é Visitante ===== */
 const formCadastro = document.getElementById("form-cadastro");
 if (formCadastro) {
   formCadastro.addEventListener("submit", (e) => {
@@ -120,174 +224,9 @@ if (formCadastro) {
 }
 
 
-/* ===== 6. COMPRA DE INGRESSO (compra.html?id=N) =====
-   Mostra a sinopse e as datas. A pessoa escolhe a data; se o evento tem lugar marcado, abre o mapa
-   de assentos daquela data; se não, escolhe só a quantidade.
-   Pagamento SIMULADO. Depois: trocar a função pagar() pela integração com a InfinitePay. */
-const areaCompra = document.getElementById("compra");
-if (areaCompra) {
-  const id = Number(new URLSearchParams(location.search).get("id"));
-  const ing = db.ler("ingressos").find((i) => i.id === id);
-  const usuario = auth.usuario();
-
-  if (!ing) {
-    areaCompra.innerHTML = `<h1>Ingresso não encontrado</h1><p><a href="ingressos.html">Ver ingressos disponíveis</a></p>`;
-  } else if (!usuario) {
-    location.href = "login.html?voltar=" + encodeURIComponent(`compra.html?id=${id}`);
-  } else if (!eventos.futuras(ing).length) {
-    areaCompra.innerHTML = `<h1>${ing.titulo}</h1><p>As vendas deste evento estão encerradas. <a href="ingressos.html">Ver outros ingressos</a></p>`;
-  } else {
-    const marcado = eventos.marcado(ing);
-    const LIMITE = 10;
-    const sessoes = eventos.futuras(ing);
-    let sessao = sessoes[0];
-    let escolhidos = new Set();
-    let quantidadeSolta = 1; // evento sem lugar marcado
-
-    function montar() {
-      const ocupados = eventos.ocupados(ing, sessao.id);
-
-      areaCompra.innerHTML = `
-        <div class="evento-detalhe">
-          <img class="evento-foto" src="${ing.foto}" alt="">
-          <div class="evento-texto">
-            ${sessoes.length > 1
-              ? `<label class="evento-data-escolha" for="sessao">Escolha a data</label>
-                 <select id="sessao">${sessoes.map((s) => `<option value="${s.id}" ${s.id === sessao.id ? "selected" : ""}>${formatar.data(s.data)} – ${eventos.horario(s)}</option>`).join("")}</select>`
-              : `<p class="ingresso-data">${formatar.data(sessao.data)} – ${eventos.horario(sessao)}</p>`}
-            <h1>${ing.titulo}</h1>
-            <p class="ingresso-preco">${formatar.dinheiro(ing.preco)} ${marcado ? "por lugar" : "por ingresso"}</p>
-            <h2 class="evento-sub">Sinopse</h2>
-            <p class="evento-sinopse">${ing.sinopse || "Sinopse em breve."}</p>
-            ${marcado ? `<p class="ingresso-tag">Lugar marcado: escolha suas poltronas no mapa abaixo.</p>` : ""}
-          </div>
-        </div>
-
-        ${marcado ? `
-        <section class="mapa-secao" aria-labelledby="mapa-titulo">
-          <h2 id="mapa-titulo">Escolha seus lugares</h2>
-          ${eventos.legendaHtml}
-          ${eventos.mapaHtml(ing, ocupados, escolhidos)}
-        </section>` : ""}
-
-        <form class="login-caixa compra-form" id="form-compra">
-          <h2>Pagamento</h2>
-          <label for="nome">Nome no ingresso</label>
-          <input id="nome" value="${usuario.nome}" required>
-          ${marcado
-            ? `<p class="compra-lugares" id="resumo-lugares" aria-live="polite"></p>`
-            : `<label for="quantidade">Quantidade</label>
-               <input id="quantidade" type="number" min="1" max="${LIMITE}" value="${quantidadeSolta}" required>`}
-
-          <fieldset class="compra-formas">
-            <legend>Forma de pagamento</legend>
-            <label><input type="radio" name="forma" value="Pix" checked> Pix</label>
-            <label><input type="radio" name="forma" value="Cartão de crédito"> Cartão de crédito</label>
-            <label><input type="radio" name="forma" value="Cartão de débito"> Cartão de débito</label>
-          </fieldset>
-
-          <p class="compra-total">Total: <strong id="total"></strong></p>
-          <p class="login-aviso" id="compra-aviso" role="alert" hidden></p>
-          <button type="submit" class="botao botao-destaque" id="botao-pagar">Pagar com InfinitePay</button>
-          <p class="login-rodape">Pagamento de teste: nenhum valor é cobrado.</p>
-        </form>`;
-
-      const form = document.getElementById("form-compra");
-      const aviso = document.getElementById("compra-aviso");
-      const campoQuantidade = document.getElementById("quantidade"); // só existe em evento sem lugar marcado
-      const quantidade = () => marcado ? escolhidos.size : Math.min(LIMITE, Math.max(1, Number(campoQuantidade.value) || 1));
-      const total = () => ing.preco * quantidade();
-
-      function atualizarResumo() {
-        document.getElementById("total").textContent = formatar.dinheiro(total());
-        if (marcado) {
-          document.getElementById("resumo-lugares").innerHTML = escolhidos.size
-            ? `Lugares: <strong>${eventos.ordenarLugares(escolhidos).join(", ")}</strong> (${escolhidos.size})`
-            : "Nenhum lugar escolhido ainda.";
-          document.getElementById("botao-pagar").disabled = escolhidos.size === 0;
-        }
-      }
-
-      // Trocar de data: cada data tem seu próprio mapa de lugares
-      document.getElementById("sessao")?.addEventListener("change", (e) => {
-        sessao = sessoes.find((s) => s.id === Number(e.target.value));
-        escolhidos = new Set();
-        montar();
-      });
-
-      if (marcado) {
-        areaCompra.querySelector(".mapa").addEventListener("click", (e) => {
-          const botao = e.target.closest("[data-assento]");
-          if (!botao || botao.disabled) return;
-          const codigo = botao.dataset.assento;
-          aviso.hidden = true;
-          if (escolhidos.has(codigo)) escolhidos.delete(codigo);
-          else if (escolhidos.size >= LIMITE) { aviso.textContent = `Você pode escolher até ${LIMITE} lugares por compra.`; aviso.hidden = false; return; }
-          else escolhidos.add(codigo);
-          const marcou = escolhidos.has(codigo);
-          botao.classList.toggle("selecionado", marcou);
-          botao.classList.toggle("livre", !marcou);
-          botao.setAttribute("aria-pressed", marcou);
-          atualizarResumo();
-        });
-      } else {
-        campoQuantidade.addEventListener("input", () => { quantidadeSolta = quantidade(); atualizarResumo(); });
-      }
-      atualizarResumo();
-
-      // Ponto de integração com a InfinitePay (por enquanto só registra a compra)
-      function pagar(pedido) {
-        const compras = db.ler("compras");
-        compras.push({ id: db.novoId(compras), ...pedido });
-        db.salvar("compras", compras);
-        return Promise.resolve();
-      }
-
-      form.addEventListener("submit", async (e) => {
-        e.preventDefault();
-
-        // Confere de novo se alguém não levou o lugar enquanto a pessoa escolhia
-        if (marcado) {
-          const agora = eventos.ocupados(ing, sessao.id);
-          const perdidos = [...escolhidos].filter((c) => agora.has(c));
-          if (perdidos.length) {
-            perdidos.forEach((c) => escolhidos.delete(c));
-            aviso.textContent = `Estes lugares acabaram de ser vendidos: ${perdidos.join(", ")}. Escolha outros.`;
-            aviso.hidden = false;
-            const msg = aviso.textContent;
-            montar();
-            const novoAviso = document.getElementById("compra-aviso");
-            novoAviso.textContent = msg; novoAviso.hidden = false;
-            return;
-          }
-        }
-
-        const assentos = marcado ? eventos.ordenarLugares(escolhidos) : undefined;
-        const qtd = quantidade();
-        await pagar({
-          email: usuario.email, nome: document.getElementById("nome").value.trim() || usuario.nome,
-          ingressoId: ing.id, sessaoId: sessao.id, titulo: ing.titulo, data: sessao.data,
-          quantidade: qtd, valor: ing.preco * qtd, forma: new FormData(form).get("forma"), confirmado: false,
-          ...(assentos && { assentos }),
-        });
-        areaCompra.innerHTML = `
-          <div class="login-caixa compra-ok">
-            <h1>Compra confirmada</h1>
-            <p>${qtd}× ${ing.titulo}, ${formatar.data(sessao.data)} às ${eventos.horario(sessao)}.</p>
-            ${assentos ? `<p>Lugares: <strong>${assentos.join(", ")}</strong></p>` : ""}
-            <a href="conta.html#eventos" class="botao botao-destaque">Ver meus eventos</a>
-          </div>`;
-      });
-    }
-
-    montar();
-  }
-}
-
-
 /* ===== 7. MATRÍCULA (matricula.html?curso=N) =====
-   Curso → plano → matérias. O plano limita quantas matérias podem ser escolhidas,
-   e só aparecem as matérias que a Direção marcou como disponíveis. */
+   Curso → modalidade → matérias. A modalidade limita quantas matérias podem ser
+   escolhidas, e só aparecem as que a Direção marcou como disponíveis. */
 const areaMatricula = document.getElementById("matricula");
 if (areaMatricula) {
   const cursos = db.ler("cursos");
@@ -298,15 +237,13 @@ if (areaMatricula) {
   };
 
   function desenharMatricula() {
-    const planos = db.ler("planos").filter((p) => p.cursoId === escolha.cursoId);
+    const curso = cursos.find((c) => c.id === escolha.cursoId);
+    const planos = db.ler("planos").filter((p) => p.cursoId === curso.id);
     if (!planos.some((p) => p.id === escolha.planoId)) escolha.planoId = planos[0]?.id;
     const plano = planos.find((p) => p.id === escolha.planoId);
-    const disponiveis = cursoTemMaterias(escolha.cursoId)
-      ? db.ler("materias").filter((m) => m.cursoId === escolha.cursoId && m.disponivel === "Sim")
-      : [];
-    const curso = cursos.find((c) => c.id === escolha.cursoId);
+    const disponiveis = curso.temMaterias === "Sim"
+      ? db.ler("materias").filter((m) => m.cursoId === curso.id && m.disponivel === "Sim") : [];
 
-    // quantas matérias precisa escolher (0 = escolha livre, mínimo 1)
     const limite = plano?.materias ? Math.min(plano.materias, disponiveis.length) : disponiveis.length;
     const exigido = plano?.materias ? limite : Math.min(1, disponiveis.length);
     escolha.materias = escolha.materias.filter((id) => disponiveis.some((m) => m.id === id)).slice(0, limite);
@@ -316,28 +253,29 @@ if (areaMatricula) {
       <h1>Matrícula</h1>
       <div class="login-caixa matricula-caixa">
         <label for="curso">Curso</label>
-        <select id="curso">${cursos.map((c) => `<option value="${c.id}" ${c.id === escolha.cursoId ? "selected" : ""}>${c.nome}</option>`).join("")}</select>
-        <p class="curso-horario">${curso.horario}</p>
+        <select id="curso">${cursos.map((c) => `<option value="${c.id}" ${c.id === curso.id ? "selected" : ""}>${escapar(c.nome)}</option>`).join("")}</select>
+        <p class="curso-horario">${escapar(curso.horario)}</p>
 
-        <fieldset class="compra-formas">
+        <fieldset class="opcoes">
           <legend>Modalidade</legend>
           ${planos.map((p) => `
             <label><input type="radio" name="plano" value="${p.id}" ${p.id === escolha.planoId ? "checked" : ""}>
-              ${p.nome} – ${precoPlano(p)}</label>`).join("") || "<p>Nenhuma modalidade cadastrada.</p>"}
+              ${escapar(p.nome)} – ${precoPlano(p)}</label>`).join("") || "<p>Nenhuma modalidade cadastrada.</p>"}
         </fieldset>
 
         ${disponiveis.length ? `
-        <fieldset class="compra-formas">
+        <fieldset class="opcoes">
           <legend>Matérias ${plano?.materias ? `(escolha ${limite})` : "(escolha quantas quiser)"}</legend>
           ${disponiveis.map((m) => {
             const marcada = escolha.materias.includes(m.id);
             const bloqueada = !marcada && escolha.materias.length >= limite;
-            return `<label class="${bloqueada ? "bloqueada" : ""}"><input type="checkbox" value="${m.id}" ${marcada ? "checked" : ""} ${bloqueada ? "disabled" : ""}> ${m.nome}</label>`;
+            return `<label class="${bloqueada ? "bloqueada" : ""}"><input type="checkbox" value="${m.id}" ${marcada ? "checked" : ""} ${bloqueada ? "disabled" : ""}> ${escapar(m.nome)}</label>`;
           }).join("")}
         </fieldset>
         <p class="login-rodape">${escolha.materias.length} de ${plano?.materias ? limite : "quantas quiser"} selecionada(s)</p>` : ""}
 
         <p class="compra-total">${plano ? precoPlano(plano) : ""}</p>
+        <p class="login-aviso" id="matricula-aviso" hidden></p>
         <button class="botao botao-destaque" id="confirmar" ${completo ? "" : "disabled"}>Confirmar matrícula</button>
       </div>`;
   }
@@ -359,19 +297,34 @@ if (areaMatricula) {
       location.href = "login.html?voltar=" + encodeURIComponent(`matricula.html?curso=${escolha.cursoId}`);
       return;
     }
-    const plano = db.ler("planos").find((p) => p.id === escolha.planoId);
-    const nomes = db.ler("materias").filter((m) => escolha.materias.includes(m.id)).map((m) => m.nome);
     const matriculas = db.ler("matriculas");
-    matriculas.push({
-      id: db.novoId(matriculas), email: usuario.email, nome: usuario.nome, cursoId: escolha.cursoId,
-      plano: plano.nome, planoId: plano.id, materias: nomes.join(", "), materiaIds: escolha.materias, valor: plano.valor, data: new Date().toISOString().slice(0, 10),
-    });
+    if (matriculas.some((m) => m.email === usuario.email && m.cursoId === escolha.cursoId && m.status === "Ativa")) {
+      const aviso = document.getElementById("matricula-aviso");
+      aviso.textContent = "Você já está matriculado neste curso.";
+      aviso.hidden = false;
+      return;
+    }
+
+    const plano = db.ler("planos").find((p) => p.id === escolha.planoId);
+    const nova = { id: db.novoId(matriculas), email: usuario.email, nome: usuario.nome, cursoId: escolha.cursoId,
+      planoId: plano.id, materias: escolha.materias, nota: "", faltas: 0, inicio: hoje, status: "Ativa" };
+    matriculas.push(nova);
     db.salvar("matriculas", matriculas);
+
+    // primeira mensalidade fica pendente no portal do aluno
+    if (plano.valor) {
+      const pagamentos = db.ler("pagamentos");
+      pagamentos.push({ id: db.novoId(pagamentos), matriculaId: nova.id, descricao: `${plano.nome}: 1º pagamento`,
+        valor: plano.valor, vencimento: hoje, status: "Pendente" });
+      db.salvar("pagamentos", pagamentos);
+    }
+    if (usuario.tipo === "visitante") auth.atualizar({ tipo: "aluno" }); // ganha acesso ao portal do aluno
+
     areaMatricula.innerHTML = `
       <div class="login-caixa compra-ok">
-        <h1>Matrícula enviada</h1>
-        <p>${cursos.find((c) => c.id === escolha.cursoId).nome}, ${plano.nome}${nomes.length ? `: ${nomes.join(", ")}` : ""}.</p>
-        <a href="conta.html" class="botao botao-destaque">Ir para minha conta</a>
+        <h1>Matrícula feita</h1>
+        <p>${escapar(nomeDe("curso", nova.cursoId))}, ${escapar(plano.nome)}${nova.materias.length ? `: ${escapar(nomesMaterias(nova.materias))}` : ""}.</p>
+        <a href="conta.html#curso" class="botao botao-destaque">Ir para o portal do aluno</a>
       </div>`;
   });
 
