@@ -213,7 +213,7 @@ h2 { font-size: clamp(1.6rem, 4vw, 2.4rem); margin-bottom: 1.5rem; }
   background: var(--vinho); color: var(--branco); text-align: center; border-radius: 6px 6px 40% 40%;
   padding: .4rem; font-family: var(--fonte-titulo); margin-bottom: 1rem;
 }
-.assentos { display: grid; grid-template-columns: auto repeat(var(--colunas), 1fr); gap: 4px; align-items: center; }
+.assentos { display: grid; grid-template-columns: auto repeat(var(--colunas), minmax(0, 1fr)); gap: 4px; align-items: center; }
 .fileira { font-family: var(--fonte-titulo); font-weight: 700; font-size: .8rem; color: var(--texto-suave); padding-right: 4px; }
 .assento {
   aspect-ratio: 1; min-width: 0; border: 1px solid #CFC6C9; border-radius: 6px 6px 3px 3px;
@@ -248,6 +248,36 @@ h2 { font-size: clamp(1.6rem, 4vw, 2.4rem); margin-bottom: 1.5rem; }
 .recorte-tela { display: block; margin: 0 auto; max-width: 100%; cursor: grab; touch-action: none; border-radius: 6px; background: #222; }
 .recorte-zoom { display: flex; gap: .75rem; align-items: center; margin-top: 1rem; }
 .recorte-zoom input { flex: 1; }
+
+/* --- Modais com formulário e editor de mapa --- */
+.modal-largo { width: min(980px, calc(100% - 2rem)); }
+.modal-acoes .espaco { flex: 1; }
+.form-modal { display: grid; gap: .9rem; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin: .5rem 0; }
+.form-modal label, .mapa-barra label { display: grid; gap: .25rem; font-size: .9rem; color: var(--texto-suave); }
+.modal select, .modal input[type="text"], .modal input[type="number"], .modal input[type="time"], .modal input[type="date"] {
+  padding: .55rem; border: 1px solid #CFC6C9; border-radius: 6px; font: inherit; color: var(--texto); background: var(--branco); min-width: 0; width: 100%;
+}
+.mapa-barra { display: flex; flex-wrap: wrap; align-items: end; gap: 1rem; margin: .75rem 0; }
+.mapa-barra input { width: 90px !important; }
+.mapa-ferramentas { display: flex; gap: .5rem; }
+.mapa-ferramentas .botao-pequeno { background: #F3EDEF; color: var(--texto); }
+.mapa-ferramentas .botao-pequeno.ativo { background: var(--vinho); color: var(--branco); }
+.mapa-rapido { margin: .5rem 0; }
+.mapa-rapido summary { cursor: pointer; color: var(--vinho); }
+.mapa-contador { font-weight: 600; margin: .5rem 0; }
+.mapa-rolagem { overflow: auto; max-height: 55vh; background: #F7F3F4; border-radius: 8px; padding: 1rem; --cel: 30px; }
+.mapa-palco {
+  width: max-content; min-width: 50%; margin: 0 auto 1rem; padding: .4rem 3rem; text-align: center;
+  background: var(--vinho); color: var(--branco); border-radius: 6px 6px 40% 40%; font-family: var(--fonte-titulo); position: sticky; left: 0;
+}
+.mapa-grade { display: grid; gap: 2px; width: max-content; margin: 0 auto; touch-action: none; user-select: none; }
+.cel {
+  width: var(--cel); height: var(--cel); padding: 0; border: 1px dashed #D9D0D3; border-radius: 4px; background: transparent;
+  font-size: .6rem; cursor: crosshair; color: var(--texto);
+}
+.cel.tem { background: var(--ouro); border: 1px solid #C99700; border-radius: 6px 6px 3px 3px; font-weight: 700; }
+.campo-mapa { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
+.turma-barra { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
 
 /* ===== 8. MINHA CONTA / PORTAIS ===== */
 .conta { display: flex; }
@@ -301,6 +331,7 @@ h2 { font-size: clamp(1.6rem, 4vw, 2.4rem); margin-bottom: 1.5rem; }
 .tabela input, .tabela select, .tabela textarea, .cartao input, .cartao select, .cartao textarea {
   width: 100%; min-width: 80px; padding: .4rem; border: 1px solid #D9D0D3; border-radius: 4px; font: inherit; background: var(--branco);
 }
+.tabela td select { min-width: 140px; }
 .td-acoes { width: 1%; white-space: nowrap; }
 .acoes, .cartao-acoes { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
 .cartao-acoes { grid-column: 1 / -1; }
@@ -325,18 +356,27 @@ h2 { font-size: clamp(1.6rem, 4vw, 2.4rem); margin-bottom: 1.5rem; }
 .colunas-pagamento .cartoes { grid-template-columns: 1fr; }
 .colunas-pagamento .tabela-caixa > .botao { align-self: center; }
 
-/* --- Grade semanal --- */
+/* --- Grade semanal (CSS grid: 2 linhas por hora) --- */
 .grade-rolagem { overflow-x: auto; background: var(--branco); border-radius: 10px; box-shadow: 0 1px 4px rgba(74,15,36,.1); }
-.grade-semanal { width: 100%; min-width: 760px; border-collapse: collapse; table-layout: fixed; font-size: .85rem; }
-.grade-semanal th, .grade-semanal td { border: 1px solid #EEE7E9; padding: 3px; height: 44px; vertical-align: top; }
-.grade-semanal thead th { background: #F3EDEF; font-family: var(--fonte-titulo); height: auto; padding: .5rem; }
-.grade-semanal tbody th { width: 52px; color: var(--texto-suave); font-weight: 400; text-align: center; }
-.aula {
-  height: 100%; border-radius: 6px; padding: .35rem .5rem; display: flex; flex-direction: column; gap: 2px;
-  background: hsl(var(--matiz) 55% 92%); border-left: 4px solid hsl(var(--matiz) 50% 40%);
+.grade-semanal {
+  display: grid; min-width: 760px; font-size: .85rem;
+  grid-template-columns: 52px repeat(7, minmax(0, 1fr));
+  grid-template-rows: auto repeat(var(--horas), 22px);
 }
-.aula + .aula { margin-top: 3px; }
+.gh { background: #F3EDEF; font-family: var(--fonte-titulo); font-weight: 700; padding: .5rem; text-align: center; border-bottom: 1px solid #EEE7E9; }
+.gh-hora { grid-column: 1; color: var(--texto-suave); text-align: center; padding-top: 2px; border-top: 1px solid #EEE7E9; }
+.gc { border-top: 1px solid #EEE7E9; border-left: 1px solid #EEE7E9; }
+.aula {
+  position: relative; z-index: 1; margin-top: 2px; border-radius: 6px; padding: .3rem .5rem; overflow: hidden; align-self: stretch;
+  display: flex; flex-direction: column; gap: 2px; min-width: 0;
+  background: hsl(var(--matiz) 55% 92%); border-left: 4px solid hsl(var(--matiz) 50% 40%); box-shadow: 0 0 0 1px #fff;
+}
 .aula span { color: var(--texto-suave); font-size: .78rem; }
+.grade-editavel .aula { cursor: grab; }
+.grade-editavel .aula.arrastando { opacity: .4; }
+.grade-editavel.arrastando-algo .aula { pointer-events: none; }
+.grade-editavel .gc { user-select: none; }
+.grade-editavel .gc.alvo { background: rgba(242,183,5,.3); outline: 2px dashed var(--ouro); outline-offset: -2px; }
 
 /* --- Eventos do visitante --- */
 .eventos-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
@@ -387,6 +427,7 @@ h2 { font-size: clamp(1.6rem, 4vw, 2.4rem); margin-bottom: 1.5rem; }
   .colapsavel .tabela tr { border: 1px solid #EEE7E9; box-shadow: none; }
   .colapsavel-corpo { padding: 0 .75rem 1rem; }
   .assento { font-size: .55rem; }
+  .mapa-rolagem { --cel: 26px; }
   .modal { padding: 1.25rem 1rem; }
 }
 

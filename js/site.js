@@ -97,19 +97,11 @@ if (areaEvento) {
     .flatMap((c) => c.assentos.split(",").map((a) => a.trim()).filter(Boolean));
 
   function mapaAssentos() {
+    if (!ev.mapa?.seats?.length) return `<p class="vazio">O mapa desta sala ainda não foi montado.</p>`;
     const tomados = ocupados();
-    let html = `<div class="palco">Palco</div><div class="assentos" style="--colunas:${ev.assentosPorFileira}">`;
-    for (let f = 0; f < ev.fileiras; f++) {
-      const letra = String.fromCharCode(65 + f);
-      html += `<span class="fileira">${letra}</span>`;
-      for (let n = 1; n <= ev.assentosPorFileira; n++) {
-        const lugar = letra + n;
-        const estado = tomados.includes(lugar) ? "ocupado" : escolha.assentos.includes(lugar) ? "escolhido" : "";
-        html += `<button class="assento ${estado}" data-assento="${lugar}" ${estado === "ocupado" ? "disabled" : ""} aria-label="Assento ${lugar}">${n}</button>`;
-      }
-    }
-    return html + `</div>
-      <p class="assentos-legenda"><span class="assento"></span> Livre <span class="assento escolhido"></span> Escolhido <span class="assento ocupado"></span> Ocupado</p>`;
+    return `<div class="palco">Palco</div>` +
+      mapaHtml(ev.mapa, (lugar) => tomados.includes(lugar) ? "ocupado" : escolha.assentos.includes(lugar) ? "escolhido" : "") +
+      `<p class="assentos-legenda"><span class="assento"></span> Livre <span class="assento escolhido"></span> Escolhido <span class="assento ocupado"></span> Ocupado</p>`;
   }
 
   function desenharEvento() {
@@ -298,7 +290,8 @@ if (areaMatricula) {
       return;
     }
     const matriculas = db.ler("matriculas");
-    if (matriculas.some((m) => m.email === usuario.email && m.cursoId === escolha.cursoId && m.status === "Ativa")) {
+    const jaCadastrado = db.ler("alunos").find((x) => x.email === usuario.email);
+    if (jaCadastrado && matriculas.some((m) => m.alunoId === jaCadastrado.id && m.cursoId === escolha.cursoId && m.status === "Ativa")) {
       const aviso = document.getElementById("matricula-aviso");
       aviso.textContent = "Você já está matriculado neste curso.";
       aviso.hidden = false;
@@ -306,7 +299,16 @@ if (areaMatricula) {
     }
 
     const plano = db.ler("planos").find((p) => p.id === escolha.planoId);
-    const nova = { id: db.novoId(matriculas), email: usuario.email, nome: usuario.nome, cursoId: escolha.cursoId,
+    // acha (ou cria) a pessoa no cadastro de alunos
+    const cadastro = db.ler("alunos");
+    let aluno = cadastro.find((x) => x.email === usuario.email);
+    if (!aluno) {
+      aluno = { id: db.novoId(cadastro), nome: usuario.nome, email: usuario.email, telefone: "", nascimento: "" };
+      cadastro.push(aluno);
+      db.salvar("alunos", cadastro);
+    }
+    // turmaId 0 = a Direção ainda vai encaixar o aluno numa turma
+    const nova = { id: db.novoId(matriculas), alunoId: aluno.id, cursoId: escolha.cursoId, turmaId: 0,
       planoId: plano.id, materias: escolha.materias, nota: "", faltas: 0, inicio: hoje, status: "Ativa" };
     matriculas.push(nova);
     db.salvar("matriculas", matriculas);
@@ -314,7 +316,7 @@ if (areaMatricula) {
     // primeira mensalidade fica pendente no portal do aluno
     if (plano.valor) {
       const pagamentos = db.ler("pagamentos");
-      pagamentos.push({ id: db.novoId(pagamentos), matriculaId: nova.id, descricao: `${plano.nome}: 1º pagamento`,
+      pagamentos.push({ id: db.novoId(pagamentos), alunoId: aluno.id, descricao: `${plano.nome}: 1º pagamento`,
         valor: plano.valor, vencimento: hoje, status: "Pendente" });
       db.salvar("pagamentos", pagamentos);
     }

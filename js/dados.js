@@ -4,6 +4,14 @@
    no localStorage do navegador.
    ========================================================= */
 
+// Mapa de sala em formato de grade: gera uma plateia retangular (fileiras × assentos), centralizada
+function mapaRetangular(fileiras, porFileira) {
+  const cols = Math.max(24, porFileira + 4), rows = Math.max(14, fileiras + 2);
+  const inicio = Math.floor((cols - porFileira) / 2), seats = [];
+  for (let r = 0; r < fileiras; r++) for (let c = 0; c < porFileira; c++) seats.push([inicio + c, r]);
+  return { cols, rows, seats };
+}
+
 const DADOS_INICIAIS = {
   usuarios: [
     { email: "visitante@reinovarte.com", senha: "senha1234", tipo: "visitante", nome: "Visitante Teste" },
@@ -66,14 +74,35 @@ const DADOS_INICIAIS = {
     [5, 16, 5, "17:00", "19:00"], [5, 11, 6, "14:00", "16:00"], [5, 17, 6, "16:00", "18:00"], [5, 18, 0, "14:00", "16:00"], [5, 19, 0, "16:00", "18:00"],
   ].map(([cursoId, materiaId, dia, inicio, fim], i) => ({ id: i + 1, cursoId, materiaId, dia, inicio, fim, sala: "Sala " + (cursoId) })),
 
-  // Matrículas = alunos de cada turma (um aluno pode ter várias)
+  // Cadastro de alunos (o "banco" de pessoas: turmas, matrículas e cobranças puxam daqui)
+  alunos: [
+    { id: 1, nome: "Aluno Teste",  email: "aluno@reinovarte.com", telefone: "(11) 90000-0001", nascimento: "2000-05-10" },
+    { id: 2, nome: "Ana Souza",    email: "ana@exemplo.com",      telefone: "(11) 90000-0002", nascimento: "1998-03-22" },
+    { id: 3, nome: "Bruno Lima",   email: "bruno@exemplo.com",    telefone: "(11) 90000-0003", nascimento: "1995-11-02" },
+    { id: 4, nome: "Carla Mendes", email: "carla@exemplo.com",    telefone: "(11) 90000-0004", nascimento: "2002-07-30" },
+    { id: 5, nome: "Davi Rocha",   email: "davi@exemplo.com",     telefone: "(11) 90000-0005", nascimento: "2004-01-15" },
+    { id: 6, nome: "Elisa Prado",  email: "elisa@exemplo.com",    telefone: "(11) 90000-0006", nascimento: "1990-09-09" },
+  ],
+
+  // Vários grupos (turmas) por curso
+  turmas: [
+    { id: 1, cursoId: 1, nome: "Turma 2026.2 – Noite" },
+    { id: 2, cursoId: 1, nome: "Turma 2026.1 – Noite" },
+    { id: 3, cursoId: 2, nome: "Turma Tarde" },
+    { id: 4, cursoId: 3, nome: "Turma Musical 2026" },
+    { id: 5, cursoId: 4, nome: "Turma Dublagem 1" },
+    { id: 6, cursoId: 5, nome: "Turma Livre 2026.2" },
+  ],
+
+  // Matrículas = aluno + curso + turma (turmaId 0 = ainda sem turma)
   matriculas: [
-    { id: 1, email: "aluno@reinovarte.com", nome: "Aluno Teste",  cursoId: 1, planoId: 2, materias: [1, 4], nota: 8.5, faltas: 2, inicio: "2026-08-03", status: "Ativa" },
-    { id: 2, email: "aluno@reinovarte.com", nome: "Aluno Teste",  cursoId: 5, planoId: 9, materias: [15, 16], nota: 9, faltas: 0, inicio: "2026-08-03", status: "Ativa" },
-    { id: 3, email: "ana@exemplo.com",      nome: "Ana Souza",    cursoId: 1, planoId: 3, materias: [1, 2, 3, 4, 5], nota: 9, faltas: 0, inicio: "2026-02-02", status: "Ativa" },
-    { id: 4, email: "bruno@exemplo.com",    nome: "Bruno Lima",   cursoId: 1, planoId: 1, materias: [2], nota: 7, faltas: 4, inicio: "2026-08-03", status: "Ativa" },
-    { id: 5, email: "carla@exemplo.com",    nome: "Carla Mendes", cursoId: 3, planoId: 7, materias: [], nota: 8, faltas: 1, inicio: "2026-03-07", status: "Ativa" },
-    { id: 6, email: "davi@exemplo.com",     nome: "Davi Rocha",   cursoId: 2, planoId: 5, materias: [7, 8, 9], nota: 9.5, faltas: 0, inicio: "2026-08-03", status: "Ativa" },
+    { id: 1, alunoId: 1, cursoId: 1, turmaId: 1, planoId: 2, materias: [1, 4],    nota: 8.5, faltas: 2, inicio: "2026-08-03", status: "Ativa" },
+    { id: 2, alunoId: 1, cursoId: 5, turmaId: 6, planoId: 9, materias: [15, 16],  nota: 9,   faltas: 0, inicio: "2026-08-03", status: "Ativa" },
+    { id: 3, alunoId: 2, cursoId: 1, turmaId: 2, planoId: 3, materias: [1, 2, 3, 4, 5], nota: 9, faltas: 0, inicio: "2026-02-02", status: "Ativa" },
+    { id: 4, alunoId: 3, cursoId: 1, turmaId: 1, planoId: 1, materias: [2],       nota: 7,   faltas: 4, inicio: "2026-08-03", status: "Ativa" },
+    { id: 5, alunoId: 4, cursoId: 3, turmaId: 4, planoId: 7, materias: [],        nota: 8,   faltas: 1, inicio: "2026-03-07", status: "Ativa" },
+    { id: 6, alunoId: 5, cursoId: 2, turmaId: 3, planoId: 5, materias: [7, 8, 9], nota: 9.5, faltas: 0, inicio: "2026-08-03", status: "Ativa" },
+    { id: 7, alunoId: 6, cursoId: 1, turmaId: 0, planoId: 1, materias: [3],       nota: "",  faltas: 0, inicio: "2026-12-01", status: "Ativa" },
   ],
 
   avisos: [
@@ -81,12 +110,13 @@ const DADOS_INICIAIS = {
     { id: 2, cursoId: 1, data: "2026-12-03", texto: "Ensaio aberto na quarta, às 19h." },
   ],
 
-  // Mensalidades (alunos → instituição), ligadas à matrícula
+  // Cobranças dos alunos. status: "Rascunho" (só a Direção vê) → "Pendente" (enviada ao aluno) → "Pago"
   pagamentos: [
-    { id: 1, matriculaId: 1, descricao: "Mensalidade nov/2026", valor: 309,   vencimento: "2026-11-10", status: "Pago" },
-    { id: 2, matriculaId: 1, descricao: "Mensalidade dez/2026", valor: 309,   vencimento: "2026-12-10", status: "Pendente" },
-    { id: 3, matriculaId: 3, descricao: "Mensalidade dez/2026", valor: 653,   vencimento: "2026-12-10", status: "Pago" },
-    { id: 4, matriculaId: 5, descricao: "Mensalidade dez/2026", valor: 555.8, vencimento: "2026-12-10", status: "Pendente" },
+    { id: 1, alunoId: 1, descricao: "Mensalidade nov/2026", valor: 309,   vencimento: "2026-11-10", status: "Pago" },
+    { id: 2, alunoId: 1, descricao: "Mensalidade dez/2026", valor: 309,   vencimento: "2026-12-10", status: "Pendente" },
+    { id: 3, alunoId: 2, descricao: "Mensalidade dez/2026", valor: 653,   vencimento: "2026-12-10", status: "Pago" },
+    { id: 4, alunoId: 4, descricao: "Mensalidade dez/2026", valor: 555.8, vencimento: "2026-12-10", status: "Pendente" },
+    { id: 5, alunoId: 3, descricao: "Mensalidade dez/2026", valor: 257,   vencimento: "2026-12-10", status: "Rascunho" },
   ],
 
   // Salários (instituição → professores)
@@ -97,14 +127,14 @@ const DADOS_INICIAIS = {
     { id: 4, docenteId: 8, descricao: "Salário dez/2026", valor: 2900, vencimento: "2026-12-05", status: "Pendente" },
   ],
 
-  // Eventos e suas sessões (várias datas por evento). lugarMarcado "Sim" abre o mapa de assentos.
+  // Eventos. lugarMarcado "Sim" usa o mapa: { cols, rows, seats: [[coluna, linha], ...] } montado pela Direção
   eventos: [
     { id: 1, titulo: "Espetáculo de teste 1", sinopse: "Uma comédia sobre uma trupe que tenta estrear uma peça na noite em que tudo dá errado.",
-      preco: 40, lugarMarcado: "Sim", fileiras: 8, assentosPorFileira: 12, foto: "img/espetaculo-1.jpg" },
+      preco: 40, lugarMarcado: "Sim", mapa: mapaRetangular(8, 12), foto: "img/espetaculo-1.jpg" },
     { id: 2, titulo: "Espetáculo de teste 2", sinopse: "Drama intimista sobre duas irmãs que se reencontram depois de vinte anos.",
-      preco: 30, lugarMarcado: "Não", fileiras: 0, assentosPorFileira: 0, foto: "img/espetaculo-2.jpg" },
+      preco: 30, lugarMarcado: "Não", mapa: { cols: 24, rows: 14, seats: [] }, foto: "img/espetaculo-2.jpg" },
     { id: 3, titulo: "Mostra de fim de ano", sinopse: "Apresentação das turmas do semestre: cenas curtas, números musicais e improviso.",
-      preco: 20, lugarMarcado: "Sim", fileiras: 6, assentosPorFileira: 10, foto: "img/espetaculo-3.jpg" },
+      preco: 20, lugarMarcado: "Sim", mapa: mapaRetangular(6, 10), foto: "img/espetaculo-3.jpg" },
   ],
   sessoes: [
     { id: 1, eventoId: 1, data: "2026-12-12", inicio: "20:00", fim: "21:30" },
@@ -149,7 +179,7 @@ const db = {
 
 
 // Quando a estrutura dos dados muda, os dados antigos salvos no navegador são descartados
-const VERSAO_DADOS = 4;
+const VERSAO_DADOS = 5;
 if (localStorage.getItem("reinovarte:versao") !== String(VERSAO_DADOS)) {
   db.restaurar();
   localStorage.setItem("reinovarte:versao", VERSAO_DADOS);
