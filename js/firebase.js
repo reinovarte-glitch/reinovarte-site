@@ -81,6 +81,14 @@ async function conectar(carregar) {
         }
       } catch (e) { console.error("Convite:", e); }
     }
+    const dadosConta = doc.data();
+    if (dadosConta?.tipo === "professor" && Number.isInteger(dadosConta.docenteId)) {
+      const docente = (await banco.doc(`docentes/${dadosConta.docenteId}`).get()).data();
+      if (docente?.acessoDirecao === "Sim") {
+        await doc.ref.update({ tipo: "direcao", direcaoPorDocente: true });
+        doc = await doc.ref.get();
+      }
+    }
     const u = { nome: user.email, tipo: "visitante", ...doc.data(), email: user.email };
     guardarSessao(u);
     return u;
@@ -170,9 +178,16 @@ async function conectar(carregar) {
     for (const [email, docenteId] of convites) await col("convites").doc(email).set({ docenteId });
     // quem perdeu o e-mail no cadastro volta a visitante
     const contas = registros.map((d) => {
-      const u = d.data(), doc = docentes.find((x) => x.id === u.docenteId);
-      const perdeu = u.tipo === "professor" && doc && (doc.email || "").trim().toLowerCase() !== (u.email || "").toLowerCase();
-      return { id: d.id, ref: d.ref, data: () => (perdeu ? { ...u, tipo: u.alunoId ? "aluno" : "visitante" } : u) };
+      let u = d.data();
+      const docente = docentes.find((x) => Number(x.id) === Number(u.docenteId));
+      const perdeu = u.tipo === "professor" && docente && (docente.email || "").trim().toLowerCase() !== (u.email || "").toLowerCase();
+      if (perdeu) u = { ...u, tipo: u.alunoId ? "aluno" : "visitante" };
+      if (u.tipo === "professor" && docente?.acessoDirecao === "Sim") {
+        u = { ...u, tipo: "direcao", direcaoPorDocente: true };
+      } else if (u.tipo === "direcao" && u.direcaoPorDocente && docente?.acessoDirecao !== "Sim") {
+        u = { ...u, tipo: "professor", direcaoPorDocente: false };
+      }
+      return { id: d.id, ref: d.ref, data: () => u };
     });
     for (const v of (await col("vinculos").get()).docs) {
       const { usadoPor, alunoId } = v.data();

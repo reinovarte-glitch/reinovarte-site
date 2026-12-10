@@ -19,6 +19,14 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['nome','email','tipo'])
         && request.resource.data.tipo == 'visitante'
         && request.resource.data.email == request.auth.token.email;
+      // professor só vira Direção por conta própria quando seu cadastro foi aprovado pela Direção
+      allow update: if logado() && request.auth.uid == uid
+        && resource.data.tipo == 'professor'
+        && request.resource.data.tipo == 'direcao'
+        && request.resource.data.direcaoPorDocente == true
+        && request.resource.data.docenteId == resource.data.docenteId
+        && get(/databases/$(database)/documents/docentes/$(string(resource.data.docenteId))).data.acessoDirecao == 'Sim'
+        && mudou(['tipo','direcaoPorDocente']);
       // "Já sou aluno": visitante vira aluno só com um código válido e ainda não usado
       allow update: if logado() && request.auth.uid == uid && resource.data.tipo == 'visitante'
         && request.resource.data.tipo == 'aluno' && mudou(['tipo','alunoId','codigo'])

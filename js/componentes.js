@@ -818,7 +818,7 @@ function celula(item, [chave, , tipo, fixo, extra, dica], editavel) {
 
 function tabela({ chave, campos, filtro = () => true, editavel = false, excluir = false, novo = null,
                   cartoes = false, acoes = [], textoVazio = "Nada por aqui ainda.", ordenar = null, aoExcluir = null, buscaDe = null,
-                  aoReordenar = null, aoDesenhar = null }) {
+                  aoReordenar = null, aoDesenhar = null, confirmarAlteracao = null }) {
   const caixa = document.createElement("div");
   caixa.className = "tabela-caixa";
 
@@ -903,6 +903,11 @@ function tabela({ chave, campos, filtro = () => true, editavel = false, excluir 
     const lista = db.ler(chave);
     const item = lista.find((x) => x.id === idDe(e.target));
     const v = e.target.value;
+    const novoValor = e.target.type === "checkbox" ? (e.target.checked ? "Sim" : "Não") : v;
+    if (confirmarAlteracao && confirmarAlteracao(item, campo, novoValor) === false) {
+      desenhar();
+      return;
+    }
     if (chave === "planos" && campo === "parcelas") {
       const quantidade = Number(v);
       if (!Number.isInteger(quantidade) || quantidade < 1) {

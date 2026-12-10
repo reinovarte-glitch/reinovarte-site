@@ -1036,8 +1036,13 @@ const ABAS = [
         tabela({ chave: "docentes", editavel: true, excluir: true,
         buscaDe: (d) => `${d.nome} ${d.area}`, textoVazio: "Nenhum docente cadastrado.",
         ordenar: (a, b) => ordemDe(a) - ordemDe(b), aoReordenar: reordenarDocentes,
-        campos: [["foto", "Foto", "foto:5/7"], ["nome", "Nome", "text"], ["email", "E-mail de acesso", "text"], ["area", "Área", "text"], ["rede", "Rede social (link)", "text"], ["oculto", "Ocultar da página inicial", "caixa"]],
-        novo: () => ({ nome: "Novo docente", area: "", foto: "img/docente.jpg", rede: "", ordem: proximaOrdem() }) }));
+        confirmarAlteracao: (docente, campo, valor) => campo !== "acessoDirecao" || confirm(
+          valor === "Sim"
+            ? `Autorizar ${docente.nome} como Direção? Esta conta terá acesso administrativo completo.`
+            : `Revogar o acesso à Direção de ${docente.nome}?`
+        ),
+        campos: [["foto", "Foto", "foto:5/7"], ["nome", "Nome", "text"], ["email", "E-mail de acesso", "text"], ["acessoDirecao", "Autorizar como Direção", "caixa"], ["area", "Área", "text"], ["rede", "Rede social (link)", "text"], ["oculto", "Ocultar da página inicial", "caixa"]],
+        novo: () => ({ nome: "Novo docente", area: "", foto: "img/docente.jpg", rede: "", ordem: proximaOrdem(), acessoDirecao: "Não" }) }));
       busca.dispatchEvent(new Event("input"));
   } },
 

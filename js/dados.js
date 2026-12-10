@@ -6,7 +6,7 @@
 
 /* Todas as listas começam VAZIAS (só os logins de teste existem). A Direção cadastra tudo pelo portal.
    Formato de cada registro, para referência:
-   docentes   { id, nome, email, area, foto, rede, ordem }
+   docentes   { id, nome, email, area, foto, rede, ordem, acessoDirecao: "Sim"|"Não" }
    cursos     { id, nome, descricao, horario, duracao, duracaoUnidade: "dia"|"semana"|"mês" }   o curso não tem docente: quem leciona é definido em cada matéria
    planos     { id, cursoId, nome, valor, unidade, parcelas, materias }   parcelas = quantidade se unidade for "parcela"; materias = quantas o plano deixa escolher (0 = sem limite)
    materias   { id, cursoId, nome, disponivel: "Sim"|"Não", docenteIds, docenteId, horasAula }   cadastro legado pode ter docentes por matéria
