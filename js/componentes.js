@@ -22,6 +22,35 @@ function nomeDe(tipo, id) {
   return rotulo(db.ler(REFERENCIAS[tipo]).find((x) => x.id === Number(id)));
 }
 
+// Matérias cadastradas num curso (só as disponíveis no semestre, se pedido). Curso "tem matérias" =
+// alguma matéria foi cadastrada nele.
+function materiasDe(c, soDisponiveis = false) {
+  const id = typeof c === "object" ? c.id : Number(c);
+  return db.ler("materias").filter((m) => m.cursoId === id && (!soDisponiveis || m.disponivel === "Sim"));
+}
+const temMaterias = (c) => materiasDe(c).length > 0;
+
+// Docentes de um curso = os docentes das matérias dele que estão disponíveis no semestre
+function docentesDoCurso(c) {
+  const docentes = db.ler("docentes");
+  const ids = [...new Set(materiasDe(c, true).flatMap(professoresDaMateria))];
+  return ids.map((id) => docentes.find((d) => d.id === id)).filter(Boolean);
+}
+
+// Duração do curso: número + unidade (dia, semana ou mês). Cursos antigos só tinham "duracaoSemanas".
+const UNIDADES_DURACAO = [["dia", "dia(s)"], ["semana", "semana(s)"], ["mês", "mês(es)"]];
+const duracaoDe = (c) => Number(c.duracao ?? c.duracaoSemanas ?? 0);
+function duracaoEmSemanas(c) {
+  const n = duracaoDe(c);
+  return c.duracaoUnidade === "dia" ? n / 7 : c.duracaoUnidade === "mês" ? (n * 52) / 12 : n;
+}
+function textoDuracao(c) {
+  const n = duracaoDe(c);
+  if (!n) return "";
+  const [um, varios] = { dia: ["dia", "dias"], semana: ["semana", "semanas"], "mês": ["mês", "meses"] }[c.duracaoUnidade || "semana"];
+  return `${n} ${n === 1 ? um : varios}`;
+}
+
 function nomesMaterias(ids = []) {
   const todas = db.ler("materias");
   return ids.map((id) => todas.find((m) => m.id === id)?.nome).filter(Boolean).join(", ") || "Curso completo";
@@ -189,115 +218,408 @@ function rotulosMapa(mapa) {
   return rotulos;
 }
 
-// HTML do mapa para quem compra. classeDe(rótulo) devolve "", "escolhido" ou "ocupado".
-function mapaHtml(mapa, classeDe = () => "") {
-  if (!mapa?.seats?.length) return "";
+function limitarMapa(valor, minimo, maximo, padrao) {
+  const numero = Number(valor);
+  return Math.min(maximo, Math.max(minimo, Number.isFinite(numero) ? numero : padrao));
+}
+
+function normalizarMapaEditavel(mapa = {}) {
+  const largura = limitarMapa(mapa.width, 2, 50, 10);
+  const altura = limitarMapa(mapa.height, 2, 50, 7);
+  const tamanhoPadrao = limitarMapa(mapa.seatSize, .2, 1.2, .45);
+  const intervaloGrade = [.25, .5, 1].includes(Number(mapa.gridStep)) ? Number(mapa.gridStep) : .25;
+  const snap = mapa.snap !== false;
+
+  if (mapa.version === 2 || Array.isArray(mapa.areas)) {
+    const areas = (Array.isArray(mapa.areas) ? mapa.areas : [])
+      .filter((a) => a && ["room", "stage"].includes(a.type))
+      .map((a, i) => {
+        const w = limitarMapa(a.width, .2, largura, largura / 2);
+        const h = limitarMapa(a.height, .2, altura, altura / 2);
+        return {
+          id: String(a.id || `${a.type}-${i + 1}`), type: a.type,
+          x: limitarMapa(a.x, 0, largura - w, 0),
+          y: limitarMapa(a.y, 0, altura - h, 0),
+          width: w, height: h,
+        };
+      });
+    const seats = (Array.isArray(mapa.seats) ? mapa.seats : [])
+      .filter((s) => s && Number.isFinite(Number(s.x)) && Number.isFinite(Number(s.y)))
+      .map((s, i) => {
+        const size = limitarMapa(s.size, .2, 1.2, tamanhoPadrao);
+        return {
+          id: String(s.id || `A${i + 1}`), size,
+          x: limitarMapa(s.x, size / 2, largura - size / 2, largura / 2),
+          y: limitarMapa(s.y, size / 2, altura - size / 2, altura / 2),
+        };
+      });
+    return { version: 2, width: largura, height: altura, seatSize: tamanhoPadrao, gridStep: intervaloGrade, snap, areas, seats };
+  }
+
+  const cols = Math.min(40, Math.max(4, Number(mapa.cols) || 24));
+  const rows = Math.min(30, Math.max(3, Number(mapa.rows) || 14));
+  const step = .5;
+  const seatsAntigos = (Array.isArray(mapa.seats) ? mapa.seats : [])
+    .filter((p) => Array.isArray(p) && p.length === 2 && p.every(Number.isInteger)
+      && p[0] >= 0 && p[0] < cols && p[1] >= 0 && p[1] < rows);
+  const piso = new Set();
+  if (Array.isArray(mapa.floor)) {
+    mapa.floor.forEach(([c, r]) => {
+      if (Number.isInteger(c) && Number.isInteger(r) && c >= 0 && c < cols && r >= 0 && r < rows) piso.add(`${c},${r}`);
+    });
+  } else if (seatsAntigos.length) {
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) piso.add(`${c},${r}`);
+  }
+
+  const areas = [], ativos = new Map();
+  let proximoNumeroArea = 1;
+  for (let r = 0; r < rows; r++) {
+    const corridas = [];
+    for (let c = 0; c < cols;) {
+      if (!piso.has(`${c},${r}`)) { c++; continue; }
+      const inicio = c;
+      while (c < cols && piso.has(`${c},${r}`)) c++;
+      corridas.push([inicio, c]);
+    }
+    const proximos = new Map();
+    corridas.forEach(([inicio, fim]) => {
+      const chave = `${inicio}:${fim}`;
+      const area = ativos.get(chave) || {
+        id: `room-${proximoNumeroArea++}`, type: "room",
+        x: inicio * step, y: r * step, width: (fim - inicio) * step, height: step,
+      };
+      if (ativos.has(chave)) area.height += step;
+      proximos.set(chave, area);
+    });
+    ativos.forEach((area, chave) => { if (!proximos.has(chave)) areas.push(area); });
+    ativos.clear();
+    proximos.forEach((area, chave) => ativos.set(chave, area));
+  }
+  ativos.forEach((area) => areas.push(area));
+
+  const rotulos = rotulosMapa({ seats: seatsAntigos });
+  const tamanho = limitarMapa(Number(mapa.seatSize) / 40 * step, .2, 1.2, .375);
+  const seats = seatsAntigos.map(([c, r]) => ({
+    id: rotulos[`${c},${r}`], x: (c + .5) * step, y: (r + .5) * step, size: tamanho,
+  }));
+  return { version: 2, width: cols * step, height: rows * step, seatSize: tamanho, gridStep: intervaloGrade, snap, areas, seats };
+}
+
+function mapaHtmlLegado(mapa, classeDe) {
   const rot = rotulosMapa(mapa);
+  const temPiso = Array.isArray(mapa.floor);
+  const piso = new Set((mapa.floor || []).map(([c, r]) => `${c},${r}`));
   const cs = mapa.seats.map((x) => x[0]), rs = mapa.seats.map((x) => x[1]);
-  const [c0, c1, r0, r1] = [Math.min(...cs), Math.max(...cs), Math.min(...rs), Math.max(...rs)];
-  let html = `<div class="assentos" style="--colunas:${c1 - c0 + 1}">`;
+  const [c0, c1, r0, r1] = temPiso
+    ? [0, Math.max(0, Number(mapa.cols) - 1), 0, Math.max(0, Number(mapa.rows) - 1)]
+    : [Math.min(...cs), Math.max(...cs), Math.min(...rs), Math.max(...rs)];
+  const tamanho = Math.min(42, Math.max(20, Number(mapa.seatSize) || 30));
+  let html = `<div class="assentos-rolagem"><div class="assentos" style="--colunas:${c1 - c0 + 1};--tamanho-assento:${tamanho}px">`;
   for (let r = r0; r <= r1; r++) {
     const daLinha = mapa.seats.filter(([, rr]) => rr === r).sort((a, b) => a[0] - b[0]);
     html += `<span class="fileira">${daLinha.length ? rot[`${daLinha[0][0]},${r}`].match(/^[A-Z]+/)[0] : ""}</span>`;
     for (let c = c0; c <= c1; c++) {
-      const lugar = rot[`${c},${r}`];
-      if (!lugar) { html += "<span></span>"; continue; }
+      const chave = `${c},${r}`, lugar = rot[chave];
+      if (!lugar) {
+        html += temPiso && piso.has(chave) ? '<span class="mapa-cel mapa-piso" aria-hidden="true"></span>' : "<span></span>";
+        continue;
+      }
       const estado = classeDe(lugar);
       html += `<button class="assento ${estado}" data-assento="${lugar}" ${estado === "ocupado" ? "disabled" : ""} aria-label="Assento ${lugar}">${lugar.replace(/^[A-Z]+/, "")}</button>`;
     }
   }
-  return html + "</div>";
+  return html + "</div></div>";
 }
 
-// Editor visual: devolve o mapa novo, ou null se cancelar
+// HTML do mapa para quem compra. classeDe(rótulo) devolve "", "escolhido" ou "ocupado".
+function mapaHtml(mapa, classeDe = () => "") {
+  if (!mapa?.seats?.length) return "";
+  if (mapa.version !== 2 && !Array.isArray(mapa.areas)) return mapaHtmlLegado(mapa, classeDe);
+  const layout = normalizarMapaEditavel(mapa);
+  const estilo = (x, y, w, h) =>
+    `left:${x / layout.width * 100}%;top:${y / layout.height * 100}%;width:${w / layout.width * 100}%;height:${h / layout.height * 100}%`;
+  const areas = [...layout.areas].sort((a, b) => (a.type === "stage") - (b.type === "stage")).map((a) =>
+    `<div class="mapa-livre-area ${a.type === "stage" ? "mapa-livre-palco" : "mapa-livre-sala"}" style="${estilo(a.x, a.y, a.width, a.height)}" aria-hidden="true">${a.type === "stage" ? "PALCO" : ""}</div>`).join("");
+  const seats = layout.seats.map((s) => {
+    const estado = classeDe(s.id);
+    return `<button class="assento mapa-livre-assento ${estado}" data-assento="${escapar(s.id)}" style="${estilo(s.x, s.y, s.size, s.size)}" ${estado === "ocupado" ? "disabled" : ""} aria-label="Assento ${escapar(s.id)}">${escapar(s.id)}</button>`;
+  }).join("");
+  return `<div class="mapa-livre" style="aspect-ratio:${layout.width} / ${layout.height}" aria-label="Mapa de assentos">${areas}${seats}</div>`;
+}
+
 function editarMapa(inicial, avisoVendidos = false) {
   return new Promise((resolver) => {
-    let cols = inicial?.cols || 24, rows = inicial?.rows || 14, modo = "desenhar", pintando = false, resultado = null;
-    const seats = new Set((inicial?.seats || []).map(([c, r]) => `${c},${r}`));
-
+    const mapa = normalizarMapaEditavel(inicial);
+    let ferramenta = "select", selecionadoId = null, desenho = null, movimento = null, resultado = null;
+    let tamanhoCadeira = mapa.seatSize;
+    let intervaloGrade = mapa.gridStep, snap = mapa.snap;
     const modal = abrirModal(`
-      <h2>Montar mapa da sala</h2>
-      ${avisoVendidos ? `<p class="login-aviso">Já há ingressos vendidos. Mudar o mapa pode alterar a numeração dos assentos.</p>` : ""}
-      <p class="modal-dica">Escolha uma ferramenta e clique ou arraste sobre a grade. Deixe espaços vazios para os corredores. A numeração (A1, A2…) é automática.</p>
-      <div class="mapa-barra">
-        <div class="mapa-ferramentas">
-          <button type="button" class="botao botao-pequeno ativo" data-modo="desenhar">Desenhar assentos</button>
-          <button type="button" class="botao botao-pequeno" data-modo="apagar">Apagar</button>
-        </div>
-        <label>Colunas <input type="number" id="m-cols" min="4" max="40" value="${cols}"></label>
-        <label>Linhas <input type="number" id="m-rows" min="3" max="30" value="${rows}"></label>
+      <h2>Editor do mapa da sala</h2>
+      ${avisoVendidos ? `<p class="login-aviso">Já há ingressos vendidos. Os rótulos atuais dos assentos serão preservados, mas confira o mapa antes de salvar.</p>` : ""}
+      <p class="modal-dica">Desenhe a sala e o palco arrastando no quadro. Selecione e arraste objetos para movê-los; o encaixe na grade começa em 0,25 m e pode ser ajustado ou desligado.</p>
+      <div class="mapa-editor-ferramentas" role="group" aria-label="Ferramentas do mapa">
+        <button type="button" class="botao botao-pequeno ativo" data-ferramenta="select" aria-pressed="true">Selecionar / mover</button>
+        <button type="button" class="botao botao-pequeno" data-ferramenta="room" aria-pressed="false">Retângulo de sala</button>
+        <button type="button" class="botao botao-pequeno" data-ferramenta="stage" aria-pressed="false">Retângulo de palco</button>
+        <button type="button" class="botao botao-pequeno" data-ferramenta="seat" aria-pressed="false">Adicionar cadeira</button>
+        <button type="button" class="botao botao-pequeno" data-ferramenta="erase" aria-pressed="false">Apagar objeto</button>
       </div>
-      <details class="mapa-rapido">
-        <summary>Gerar uma plateia pronta</summary>
-        <div class="mapa-barra">
-          <label>Fileiras <input type="number" id="g-f" min="1" max="30" value="8"></label>
-          <label>Assentos por fileira <input type="number" id="g-a" min="1" max="40" value="12"></label>
-          <button type="button" class="botao botao-pequeno" id="g-gerar">Gerar (substitui o desenho)</button>
-        </div>
-      </details>
-      <p class="mapa-contador"></p>
-      <div class="mapa-rolagem"><div class="mapa-palco">PALCO</div><div class="mapa-grade"></div></div>
+      <div class="mapa-editor-config">
+        <label>Mapa largura (m)<input type="number" id="mapa-largura" min="2" max="50" step="0.1"></label>
+        <label>Mapa profundidade (m)<input type="number" id="mapa-altura" min="2" max="50" step="0.1"></label>
+        <label>Cadeira (m)<input type="number" id="mapa-tamanho-cadeira" min="0.2" max="1.2" step="0.05"></label>
+        <label>Grade (m)<select id="mapa-intervalo-grade">
+          <option value="0.25" ${intervaloGrade === .25 ? "selected" : ""}>0,25</option>
+          <option value="0.5" ${intervaloGrade === .5 ? "selected" : ""}>0,5</option>
+          <option value="1" ${intervaloGrade === 1 ? "selected" : ""}>1</option>
+        </select></label>
+        <label class="mapa-snap-toggle"><input type="checkbox" id="mapa-snap" ${snap ? "checked" : ""}> Encaixar na grade</label>
+        <label>Largura (m)<input type="number" id="mapa-largura-item" min="0.2" step="0.1"></label>
+        <label>Profundidade (m)<input type="number" id="mapa-altura-item" min="0.2" step="0.1"></label>
+        <button type="button" class="botao-texto" data-excluir-selecionado disabled>Excluir selecionado</button>
+      </div>
+      <p class="mapa-editor-status" aria-live="polite">${snap ? `Encaixe de ${intervaloGrade.toLocaleString("pt-BR")} m ativado.` : "Encaixe desativado."} Desenhe a sala arrastando no quadro.</p>
+      <div class="mapa-editor-rolagem"><div class="mapa-editor-canvas" role="region" aria-label="Prancheta do mapa da sala"></div></div>
       <div class="modal-acoes">
-        <button type="button" class="botao-texto" data-limpar>Limpar tudo</button>
+        <button type="button" class="botao-texto" data-limpar>Limpar mapa</button>
         <span class="espaco"></span>
         <button type="button" class="botao-texto" data-cancelar>Cancelar</button>
         <button type="button" class="botao botao-destaque" data-salvar>Salvar mapa</button>
       </div>`);
     modal.classList.add("modal-largo");
-
-    const grade = modal.querySelector(".mapa-grade");
+    const canvas = modal.querySelector(".mapa-editor-canvas");
+    const status = modal.querySelector(".mapa-editor-status");
+    const limitar = (valor, min, max) => Math.min(max, Math.max(min, valor));
+    const areaSelecionada = () => mapa.areas.find((a) => a.id === selecionadoId);
+    const cadeiraSelecionada = () => mapa.seats.find((s) => s.id === selecionadoId);
+    const itemPorId = (id) => mapa.areas.find((a) => a.id === id) || mapa.seats.find((s) => s.id === id);
+    const quantizar = (valor) => snap ? Math.round(valor / intervaloGrade) * intervaloGrade : valor;
+    const pontoDoEvento = (e) => {
+      const r = canvas.getBoundingClientRect();
+      return {
+        x: limitar(quantizar((e.clientX - r.left) / r.width * mapa.width), 0, mapa.width),
+        y: limitar(quantizar((e.clientY - r.top) / r.height * mapa.height), 0, mapa.height),
+      };
+    };
+    const dentroDe = (x, y, a) => x >= a.x && x <= a.x + a.width && y >= a.y && y <= a.y + a.height;
+    const dentroDaSala = (x, y) => mapa.areas.some((a) => a.type === "room" && dentroDe(x, y, a))
+      && !mapa.areas.some((a) => a.type === "stage" && dentroDe(x, y, a));
+    const proximoId = (tipo) => {
+      let n = 1;
+      while (mapa.areas.some((a) => a.id === `${tipo}-${n}`)) n++;
+      return `${tipo}-${n}`;
+    };
+    const proximaEtiqueta = (y) => {
+      const prefixo = letraFileira(Math.max(0, Math.floor(y / .65)));
+      let n = 1;
+      while (mapa.seats.some((s) => s.id === `${prefixo}${n}`)) n++;
+      return `${prefixo}${n}`;
+    };
     function desenhar() {
-      const rot = rotulosMapa({ seats: [...seats].map((k) => k.split(",").map(Number)) });
-      grade.style.gridTemplateColumns = `repeat(${cols}, var(--cel))`;
-      let h = "";
-      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-        const k = `${c},${r}`;
-        h += `<button type="button" tabindex="-1" class="cel ${seats.has(k) ? "tem" : ""}" data-k="${k}">${rot[k] || ""}</button>`;
+      const viewport = canvas.parentElement;
+      const maxW = Math.max(160, viewport.clientWidth - 24);
+      const maxH = Math.max(140, Math.min(window.innerHeight * .55, 620) - 24);
+      const escala = Math.min(maxW / mapa.width, maxH / mapa.height);
+      canvas.style.width = `${mapa.width * escala}px`;
+      canvas.style.height = `${mapa.height * escala}px`;
+      const tamanhoGrade = `${intervaloGrade * escala}px`;
+      canvas.style.backgroundSize = `${tamanhoGrade} ${tamanhoGrade}`;
+      const areas = [...mapa.areas].sort((a, b) => (a.type === "stage") - (b.type === "stage"));
+      const htmlAreas = areas.map((a) => `
+        <div class="mapa-editor-area ${a.type === "stage" ? "mapa-editor-palco" : "mapa-editor-sala"} ${a.id === selecionadoId ? "selecionado" : ""}"
+          data-obj-id="${escapar(a.id)}" style="left:${a.x / mapa.width * 100}%;top:${a.y / mapa.height * 100}%;width:${a.width / mapa.width * 100}%;height:${a.height / mapa.height * 100}%">
+          ${a.type === "stage" ? "PALCO" : "SALA"}
+        </div>`).join("");
+      const htmlCadeiras = mapa.seats.map((s) => `
+        <button type="button" class="mapa-editor-cadeira ${s.id === selecionadoId ? "selecionado" : ""}" data-obj-id="${escapar(s.id)}"
+          style="left:${s.x / mapa.width * 100}%;top:${s.y / mapa.height * 100}%;width:${s.size / mapa.width * 100}%;height:${s.size / mapa.height * 100}%"
+          aria-label="Cadeira ${escapar(s.id)}">${escapar(s.id)}</button>`).join("");
+      let rascunho = "";
+      if (desenho) {
+        const x = Math.min(desenho.inicio.x, desenho.atual.x), y = Math.min(desenho.inicio.y, desenho.atual.y);
+        const w = Math.max(.1, Math.abs(desenho.atual.x - desenho.inicio.x));
+        const h = Math.max(.1, Math.abs(desenho.atual.y - desenho.inicio.y));
+        rascunho = `<div class="mapa-editor-area mapa-editor-rascunho ${desenho.type === "stage" ? "mapa-editor-palco" : "mapa-editor-sala"}"
+          style="left:${x / mapa.width * 100}%;top:${y / mapa.height * 100}%;width:${w / mapa.width * 100}%;height:${h / mapa.height * 100}%"></div>`;
       }
-      grade.innerHTML = h;
-      modal.querySelector(".mapa-contador").textContent = `${seats.size} assento(s)`;
+      canvas.innerHTML = htmlAreas + htmlCadeiras + rascunho;
+      modal.querySelector("#mapa-largura").value = mapa.width.toFixed(1);
+      modal.querySelector("#mapa-altura").value = mapa.height.toFixed(1);
+      modal.querySelector("#mapa-tamanho-cadeira").value = tamanhoCadeira.toFixed(2);
+      const area = areaSelecionada();
+      const campoLargura = modal.querySelector("#mapa-largura-item");
+      const campoAltura = modal.querySelector("#mapa-altura-item");
+      campoLargura.disabled = !area;
+      campoAltura.disabled = !area;
+      campoLargura.value = area ? area.width.toFixed(1) : "";
+      campoAltura.value = area ? area.height.toFixed(1) : "";
+      modal.querySelector("[data-excluir-selecionado]").disabled = !itemPorId(selecionadoId);
+    }
+    function definirTamanhoArea(chave, valor) {
+      const area = areaSelecionada();
+      if (!area) return;
+      const maximo = chave === "width" ? mapa.width : mapa.height;
+      area[chave] = limitar(quantizar(Number(valor) || .2), .2, maximo);
+      area.x = limitar(area.x, 0, mapa.width - area.width);
+      area.y = limitar(area.y, 0, mapa.height - area.height);
+      desenhar();
+    }
+    function adicionarCadeira(p) {
+      if (!dentroDaSala(p.x, p.y)) {
+        status.textContent = "Coloque as cadeiras dentro da sala e fora do palco.";
+        return;
+      }
+      if (mapa.seats.some((s) => Math.hypot(s.x - p.x, s.y - p.y) < Math.max(s.size, tamanhoCadeira) * .8)) {
+        status.textContent = "Esse espaço já está ocupado por outra cadeira.";
+        return;
+      }
+      const id = proximaEtiqueta(p.y);
+      mapa.seats.push({ id, x: p.x, y: p.y, size: tamanhoCadeira });
+      selecionadoId = id;
+      status.textContent = `Cadeira ${id} adicionada.`;
+      desenhar();
     }
 
-    const aplicar = (el) => {
-      const k = el?.dataset?.k;
-      if (!k) return;
-      if (modo === "desenhar") seats.add(k); else seats.delete(k);
-      el.classList.toggle("tem", modo === "desenhar");
-    };
-    grade.addEventListener("pointerdown", (e) => { pintando = true; aplicar(e.target.closest(".cel")); e.preventDefault(); });
-    grade.addEventListener("pointermove", (e) => { if (pintando) aplicar(document.elementFromPoint(e.clientX, e.clientY)?.closest(".cel")); });
-    modal.addEventListener("pointerup", () => { if (pintando) { pintando = false; desenhar(); } });
-
-    modal.querySelectorAll("[data-modo]").forEach((b) => b.addEventListener("click", () => {
-      modo = b.dataset.modo;
-      modal.querySelectorAll("[data-modo]").forEach((x) => x.classList.toggle("ativo", x === b));
+    modal.querySelectorAll("[data-ferramenta]").forEach((b) => b.addEventListener("click", () => {
+      ferramenta = b.dataset.ferramenta;
+      modal.querySelectorAll("[data-ferramenta]").forEach((x) => {
+        x.classList.toggle("ativo", x === b);
+        x.setAttribute("aria-pressed", String(x === b));
+      });
+      status.textContent = ferramenta === "select" ? "Selecione e arraste objetos para movê-los."
+        : ferramenta === "room" || ferramenta === "stage" ? "Arraste no quadro para desenhar um retângulo."
+          : ferramenta === "seat" ? "Clique dentro da sala para colocar uma cadeira."
+            : "Clique em um objeto para apagá-lo.";
     }));
 
-    function redimensionar() {
-      cols = Math.min(40, Math.max(4, Number(modal.querySelector("#m-cols").value) || cols));
-      rows = Math.min(30, Math.max(3, Number(modal.querySelector("#m-rows").value) || rows));
-      [...seats].forEach((k) => { const [c, r] = k.split(",").map(Number); if (c >= cols || r >= rows) seats.delete(k); });
+    canvas.addEventListener("pointerdown", (e) => {
+      const p = pontoDoEvento(e), item = e.target.closest("[data-obj-id]");
+      if (ferramenta === "room" || ferramenta === "stage") {
+        desenho = { type: ferramenta, inicio: p, atual: p };
+        canvas.setPointerCapture(e.pointerId);
+        e.preventDefault();
+        return;
+      }
+      if (ferramenta === "seat") { adicionarCadeira(p); return; }
+      if (ferramenta === "erase") {
+        if (!item) return;
+        const id = item.dataset.objId;
+        mapa.areas = mapa.areas.filter((a) => a.id !== id);
+        mapa.seats = mapa.seats.filter((s) => s.id !== id);
+        if (selecionadoId === id) selecionadoId = null;
+        status.textContent = "Objeto removido.";
+        desenhar();
+        return;
+      }
+      selecionadoId = item?.dataset?.objId || null;
+      const selecionado = itemPorId(selecionadoId);
+      movimento = selecionado ? {
+        id: selecionadoId, inicio: p, x: selecionado.x, y: selecionado.y,
+      } : null;
+      if (movimento) canvas.setPointerCapture(e.pointerId);
       desenhar();
-    }
-    modal.querySelector("#m-cols").addEventListener("change", redimensionar);
-    modal.querySelector("#m-rows").addEventListener("change", redimensionar);
+      e.preventDefault();
+    });
 
-    modal.querySelector("#g-gerar").addEventListener("click", () => {
-      const f = Number(modal.querySelector("#g-f").value) || 1, a = Number(modal.querySelector("#g-a").value) || 1;
-      cols = Math.min(40, Math.max(cols, a + 2)); rows = Math.min(30, Math.max(rows, f + 1));
-      modal.querySelector("#m-cols").value = cols; modal.querySelector("#m-rows").value = rows;
-      seats.clear();
-      const ini = Math.floor((cols - a) / 2);
-      for (let r = 0; r < f; r++) for (let c = 0; c < a; c++) seats.add(`${ini + c},${r}`);
+    canvas.addEventListener("pointermove", (e) => {
+      const p = pontoDoEvento(e);
+      if (desenho) {
+        desenho.atual = p;
+        desenhar();
+      } else if (movimento) {
+        const item = itemPorId(movimento.id);
+        if (!item) return;
+        const tamanho = item.size || 0;
+        const maxX = item.width ? mapa.width - item.width : mapa.width - tamanho / 2;
+        const maxY = item.height ? mapa.height - item.height : mapa.height - tamanho / 2;
+        item.x = limitar(quantizar(movimento.x + p.x - movimento.inicio.x), item.width ? 0 : tamanho / 2, maxX);
+        item.y = limitar(quantizar(movimento.y + p.y - movimento.inicio.y), item.height ? 0 : tamanho / 2, maxY);
+        desenhar();
+      }
+    });
+
+    const finalizarInteracao = () => {
+      if (desenho) {
+        const { type, inicio, atual } = desenho;
+        const x = Math.min(inicio.x, atual.x), y = Math.min(inicio.y, atual.y);
+        const width = Math.abs(atual.x - inicio.x), height = Math.abs(atual.y - inicio.y);
+        if (width >= .2 && height >= .2) {
+          const id = proximoId(type);
+          mapa.areas.push({ id, type, x, y, width, height });
+          selecionadoId = id;
+          status.textContent = type === "stage" ? "Palco criado. Ajuste largura e profundidade nos campos." : "Sala criada.";
+        } else status.textContent = "Arraste para definir a largura e a profundidade do retângulo.";
+        desenho = null;
+      }
+      if (movimento) {
+        const cadeira = cadeiraSelecionada();
+        if (cadeira && !dentroDaSala(cadeira.x, cadeira.y)) {
+          cadeira.x = movimento.x;
+          cadeira.y = movimento.y;
+          status.textContent = "A cadeira precisa ficar dentro da sala e fora do palco.";
+        }
+        movimento = null;
+      }
+      desenhar();
+    };
+    canvas.addEventListener("pointerup", finalizarInteracao);
+    canvas.addEventListener("pointercancel", finalizarInteracao);
+
+    modal.querySelector("#mapa-largura").addEventListener("change", (e) => {
+      mapa.width = limitar(quantizar(Number(e.target.value) || mapa.width), 2, 50);
+      mapa.areas.forEach((a) => { a.width = Math.min(a.width, mapa.width); a.x = limitar(a.x, 0, mapa.width - a.width); });
+      mapa.seats.forEach((s) => { s.x = limitar(s.x, s.size / 2, mapa.width - s.size / 2); });
       desenhar();
     });
-    modal.querySelector("[data-limpar]").addEventListener("click", () => { seats.clear(); desenhar(); });
+    modal.querySelector("#mapa-altura").addEventListener("change", (e) => {
+      mapa.height = limitar(quantizar(Number(e.target.value) || mapa.height), 2, 50);
+      mapa.areas.forEach((a) => { a.height = Math.min(a.height, mapa.height); a.y = limitar(a.y, 0, mapa.height - a.height); });
+      mapa.seats.forEach((s) => { s.y = limitar(s.y, s.size / 2, mapa.height - s.size / 2); });
+      desenhar();
+    });
+    modal.querySelector("#mapa-tamanho-cadeira").addEventListener("change", (e) => {
+      tamanhoCadeira = limitar(Number(e.target.value) || tamanhoCadeira, .2, 1.2);
+      const cadeira = cadeiraSelecionada();
+      if (cadeira) cadeira.size = tamanhoCadeira;
+      desenhar();
+    });
+    modal.querySelector("#mapa-intervalo-grade").addEventListener("change", (e) => {
+      intervaloGrade = Number(e.target.value);
+      mapa.gridStep = intervaloGrade;
+      desenhar();
+    });
+    modal.querySelector("#mapa-snap").addEventListener("change", (e) => {
+      snap = e.target.checked;
+      mapa.snap = snap;
+      status.textContent = snap ? `Encaixe de ${intervaloGrade.toLocaleString("pt-BR")} m ativado.` : "Encaixe desativado.";
+      desenhar();
+    });
+    modal.querySelector("#mapa-largura-item").addEventListener("change", (e) => definirTamanhoArea("width", e.target.value));
+    modal.querySelector("#mapa-altura-item").addEventListener("change", (e) => definirTamanhoArea("height", e.target.value));
+    modal.querySelector("[data-excluir-selecionado]").addEventListener("click", () => {
+      mapa.areas = mapa.areas.filter((a) => a.id !== selecionadoId);
+      mapa.seats = mapa.seats.filter((s) => s.id !== selecionadoId);
+      selecionadoId = null;
+      desenhar();
+    });
+    modal.querySelector("[data-limpar]").addEventListener("click", () => {
+      mapa.areas = [];
+      mapa.seats = [];
+      selecionadoId = null;
+      status.textContent = "Mapa limpo. Desenhe a sala para começar.";
+      desenhar();
+    });
     modal.querySelector("[data-cancelar]").addEventListener("click", () => modal.close());
     modal.querySelector("[data-salvar]").addEventListener("click", () => {
-      resultado = { cols, rows, seats: [...seats].map((k) => k.split(",").map(Number)).sort((a, b) => a[1] - b[1] || a[0] - b[0]) };
+      resultado = { ...mapa, seatSize: tamanhoCadeira, gridStep: intervaloGrade, snap };
       modal.close();
     });
-    modal.addEventListener("close", () => resolver(resultado));
+    const aoRedimensionar = () => desenhar();
+    window.addEventListener("resize", aoRedimensionar);
+    modal.addEventListener("close", () => {
+      window.removeEventListener("resize", aoRedimensionar);
+      resolver(resultado);
+    });
     desenhar();
   });
 }
@@ -309,7 +631,7 @@ function editarMapa(inicial, avisoVendidos = false) {
    opcoes: { editavel, aoCelula({dia, hora}), aoAula(aula), aoMover(aula, dia, hora) } */
 function gradeSemanal(aulas, { editavel = false, aoCelula, aoAula, aoMover } = {}) {
   const min = (t) => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
-  const inicio = Math.min(14, ...aulas.map((a) => Math.floor(min(a.inicio) / 60)));
+  const inicio = Math.min(10, ...aulas.map((a) => Math.floor(min(a.inicio) / 60)));
   const fim = Math.max(22, ...aulas.map((a) => Math.ceil(min(a.fim) / 60)));
 
   // divide a largura da coluna entre aulas que se sobrepõem no mesmo dia
@@ -393,8 +715,9 @@ function gradeSemanal(aulas, { editavel = false, aoCelula, aoAula, aoMover } = {
    Opções: chave, campos, filtro, editavel, excluir, novo(), cartoes, acoes, textoVazio, ordenar,
    aoExcluir(item) (devolva false para impedir), buscaDe(item) (texto usado na busca),
    novo() pode devolver null para cancelar a criação */
-function celula(item, [chave, , tipo, fixo], editavel) {
+function celula(item, [chave, , tipo, fixo, extra], editavel) {
   const valor = item[chave] ?? "";
+  if (extra) return extra(item); // coluna calculada
   if (tipo === "materias") return escapar(nomesMaterias(valor));
   if (tipo === "mapa") {
     return `<div class="campo-mapa"><span>${valor?.seats?.length || 0} assento(s)</span>
@@ -407,6 +730,7 @@ function celula(item, [chave, , tipo, fixo], editavel) {
   }
   if (!editavel || fixo) {
     if (REFERENCIAS[tipo]) return escapar(nomeDe(tipo, valor));
+    if (tipo === "caixa") return valor === "Sim" ? "Sim" : "Não";
     if (tipo === "date") return formatar.data(valor);
     if (Array.isArray(tipo)) { const op = tipo.find((o) => String(Array.isArray(o) ? o[0] : o) === String(valor)); return escapar(Array.isArray(op) ? op[1] : valor); }
     if (tipo === "dinheiro") return formatar.dinheiro(valor);
@@ -419,6 +743,7 @@ function celula(item, [chave, , tipo, fixo], editavel) {
     return `<select data-campo="${chave}">${opcoes.map(([v, t]) =>
       `<option value="${escapar(v)}" ${String(v) === String(valor) ? "selected" : ""}>${escapar(t)}</option>`).join("")}</select>`;
   }
+  if (tipo === "caixa") return `<input type="checkbox" data-campo="${chave}" ${valor === "Sim" ? "checked" : ""}>`; // guarda "Sim"/"Não"
   if (tipo === "textarea") return `<textarea data-campo="${chave}" rows="3">${escapar(valor)}</textarea>`;
   return `<input type="${tipo === "dinheiro" ? "number" : tipo}" data-campo="${chave}" value="${escapar(valor)}" ${["number", "dinheiro"].includes(tipo) ? 'step="any"' : ""}>`;
 }
@@ -470,7 +795,8 @@ function tabela({ chave, campos, filtro = () => true, editavel = false, excluir 
     const lista = db.ler(chave);
     const item = lista.find((x) => x.id === idDe(e.target));
     const v = e.target.value;
-    item[campo] = e.target.type === "number" || (e.target.tagName === "SELECT" && v !== "" && !isNaN(v)) ? Number(v) : v;
+    if (e.target.type === "checkbox") item[campo] = e.target.checked ? "Sim" : "Não";
+    else item[campo] = e.target.type === "number" || (e.target.tagName === "SELECT" && v !== "" && !isNaN(v)) ? Number(v) : v;
     db.salvar(chave, lista);
     // mantém o texto da busca em dia com o que acabou de ser editado
     const linha = e.target.closest("[data-busca]");
@@ -522,7 +848,6 @@ function tabela({ chave, campos, filtro = () => true, editavel = false, excluir 
     db.salvar(chave, lista);
     desenhar();
   });
-
   desenhar();
   return caixa;
 }

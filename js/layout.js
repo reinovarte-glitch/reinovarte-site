@@ -17,6 +17,5 @@ menuBotao.addEventListener("click", () => {
 // Se estiver logado, "Login" vira "Minha conta"
 if (auth.usuario()) {
   const link = document.getElementById("link-conta");
-  link.textContent = "Minha conta";
   link.href = "conta.html";
 }

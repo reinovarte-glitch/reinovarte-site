@@ -5,23 +5,34 @@
   if (!alvo) return;
 
   // "Login" vira "Minha conta" se houver sessão guardada (lida direto, sem depender de outros scripts)
-  let logado = false;
-  try { logado = !!JSON.parse(localStorage.getItem("reinovarte:sessao")); } catch {}
+  let logado = false, tipo = "";
+  try { const s = JSON.parse(localStorage.getItem("reinovarte:sessao")); logado = !!s; tipo = s?.tipo; } catch {}
+
+  const portal = { aluno: "Portal do aluno", professor: "Portal do professor", direcao: "Portal da direção" }[tipo];
+
+  // fonte do header (carregada aqui para valer em todas as páginas)
+  document.head.insertAdjacentHTML("beforeend", '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Work+Sans:wght@300;700&display=swap">');
 
   alvo.outerHTML = `
   <header class="header">
     <div class="header-conteudo">
-      <a href="index.html" class="logo"><img src="img/logo.svg" alt="Teatro-Escola (Re)InovArte"></a>
+      <a href="index.html" class="logo" aria-label="Teatro-Escola (Re)InovArte, início"><img src="img/vetor.png" alt=""></a>
       <button class="menu-botao" aria-label="Abrir menu" aria-expanded="false">☰</button>
       <nav class="menu">
         <a href="index.html">Início</a>
-        <a href="index.html#sobre">Sobre</a>
         <a href="ingressos.html">Ingressos</a>
+        <a href="index.html#sobre">Sobre</a>
         <a href="portfolio.html">Portfólio</a>
-        <a href="${logado ? "conta.html" : "login.html"}" class="menu-login" id="link-conta">${logado ? "Minha conta" : "Login"}</a>
+        <a href="cantina.html">Cantina</a>
+        ${portal ? `<a href="acervo.html">Acervo</a>` : ""}
+        <a href="${logado ? "conta.html" : "login.html"}" class="menu-login" id="link-conta">${logado ? portal || "Minha conta" : "Login"}</a>
       </nav>
     </div>
   </header>`;
+
+  // destaca a página atual
+  const pagina = location.pathname.split("/").pop() || "index.html";
+  document.querySelector(`.menu a[href="${pagina}"]:not(.menu-login)`)?.setAttribute("aria-current", "page");
 
   // Menu do celular
   const botao = document.querySelector(".menu-botao"), menu = document.querySelector(".menu");

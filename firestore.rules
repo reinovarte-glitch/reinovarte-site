@@ -2,24 +2,114 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function logado() { return request.auth != null; }
-    function tipo() { return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.tipo; }
+    function eu() { return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data; }
+    function tipo() { return logado() ? eu().tipo : ''; }
+    function direcao() { return tipo() == 'direcao'; }
+    function prof() { return tipo() == 'professor'; }
+    function aluno() { return tipo() == 'aluno'; }
+    function mudou(campos) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(campos); }
 
+    // tudo que não está liberado abaixo é negado; a Direção acessa tudo
+    match /{tudo=**} { allow read, write: if direcao(); }
+
+    // o tipo da conta só é definido pela Direção
     match /usuarios/{uid} {
-      allow read: if logado() && request.auth.uid == uid;
-      allow create: if logado() && request.auth.uid == uid && request.resource.data.tipo == 'visitante';
-      // única mudança que a própria pessoa faz: visitante -> aluno
-      allow update: if logado() && request.auth.uid == uid
-        && resource.data.tipo == 'visitante' && request.resource.data.tipo == 'aluno';
+      allow get: if logado() && request.auth.uid == uid;
+      allow create: if logado() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['nome','email','tipo'])
+        && request.resource.data.tipo == 'visitante'
+        && request.resource.data.email == request.auth.token.email;
+      // "Já sou aluno": visitante vira aluno só com um código válido e ainda não usado
+      allow update: if logado() && request.auth.uid == uid && resource.data.tipo == 'visitante'
+        && request.resource.data.tipo == 'aluno' && mudou(['tipo','alunoId','codigo'])
+        && request.resource.data.alunoId > 0
+        && get(/databases/$(database)/documents/vinculos/$(request.resource.data.codigo)).data.alunoId == request.resource.data.alunoId
+        && get(/databases/$(database)/documents/vinculos/$(request.resource.data.codigo)).data.get('usadoPor', uid) == uid
+        && getAfter(/databases/$(database)/documents/vinculos/$(request.resource.data.codigo)).data.usadoPor == uid;
     }
 
-    match /dados/{chave} {
-      allow read: if chave in ['docentes','cursos','planos','materias','grade','eventos','sessoes']
-        || (logado() && chave != 'salarios')
-        || (logado() && tipo() in ['professor','direcao']);
-      allow write: if logado() && (
-        chave in ['compras','transacoes','alunos','matriculas','pagamentos']
-        || tipo() == 'direcao'
-        || (tipo() == 'professor' && chave in ['avisos','salarios']));
+    match /vinculos/{codigo} {
+      allow get: if true;
+      allow update: if logado() && resource.data.get('usadoPor', request.auth.uid) == request.auth.uid && mudou(['usadoPor'])
+        && request.resource.data.usadoPor == request.auth.uid
+        && getAfter(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.codigo == codigo;
     }
+
+    // ===== MODO DE TESTE: matrícula com pagamento fictício. Só vale enquanto existir config/teste =====
+    function teste() { return logado() && exists(/databases/$(database)/documents/config/teste); }
+    function depois() { return getAfter(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data; }
+    function meuNovo() { return teste() && depois().tipo == 'aluno' && request.resource.data.alunoId == depois().alunoId; }
+    match /config/teste { allow get: if true; }
+    match /usuarios/{uid} {
+      // só para um cadastro NOVO: nunca assume o de outra pessoa
+      allow update: if teste() && request.auth.uid == uid && resource.data.tipo == 'visitante'
+        && request.resource.data.tipo == 'aluno' && mudou(['tipo','alunoId'])
+        && request.resource.data.alunoId is int
+        && !exists(/databases/$(database)/documents/alunos/$(string(request.resource.data.alunoId)))
+        && getAfter(/databases/$(database)/documents/alunos/$(string(request.resource.data.alunoId))).data.uid == uid;
+    }
+    match /alunos/{id} {
+      allow create: if teste() && depois().tipo == 'aluno' && id == string(depois().alunoId)
+        && request.resource.data.id == depois().alunoId && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email == request.auth.token.email;
+    }
+    match /matriculas/{id} {
+      allow create: if meuNovo() && request.resource.data.turmaId == 0 && request.resource.data.status == 'Ativa'
+        && request.resource.data.keys().hasOnly(['id','alunoId','alunoUid','cursoId','turmaId','planoId','materias','nota','faltas','inicio','status']);
+    }
+    match /pagamentos/{id} { allow create: if meuNovo() && request.resource.data.teste == true; }
+    match /transacoes/{id} { allow create: if teste() && request.resource.data.uid == request.auth.uid; }
+
+    // convite de professor: o ID é o e-mail; exige e-mail confirmado
+    match /convites/{email} { allow get: if logado() && request.auth.token.email == email; }
+    match /usuarios/{uid} {
+      allow update: if logado() && request.auth.uid == uid && resource.data.tipo in ['visitante','aluno']
+        && request.resource.data.tipo == 'professor' && mudou(['tipo','docenteId'])
+        && request.auth.token.email_verified == true
+        && request.resource.data.docenteId == get(/databases/$(database)/documents/convites/$(request.auth.token.email)).data.docenteId;
+    }
+
+    match /docentes/{id} { allow read: if true; }
+    match /cursos/{id}   { allow read: if true; }
+    match /planos/{id}   { allow read: if true; }
+    match /materias/{id} { allow read: if true; }
+    match /grade/{id}    { allow read: if true; }
+    match /eventos/{id}  { allow read: if true; }
+    match /sessoes/{id}  { allow read: if true; }
+    match /turmas/{id}   { allow read: if aluno() || prof(); }
+
+    match /alunos/{id} {
+      allow read: if aluno() && resource.data.uid == request.auth.uid;
+      allow update: if aluno() && resource.data.uid == request.auth.uid && mudou(['contato','nomeExibicao']);
+      // logo após o vínculo: liga o cadastro à conta
+      allow update: if aluno() && id == string(eu().alunoId) && resource.data.get('uid', '') in ['', request.auth.uid]
+        && mudou(['uid','email','vinculado']) && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email == request.auth.token.email;
+    }
+    // nome e contatos escolhidos, visíveis só para a mesma turma
+    match /turmas/{turma}/colegas/{id} {
+      allow read: if (aluno() || prof()) && turma in eu().turmas;
+      allow update: if aluno() && id == string(eu().alunoId) && mudou(['contato','nomeExibicao']);
+    }
+    match /matriculas/{id} {
+      allow read: if (aluno() && resource.data.alunoId == eu().alunoId)
+        || (prof() && (resource.data.turmaId in eu().turmasNum
+          || resource.data.get('docentesIds', []).hasAny([eu().docenteId])));
+      allow update: if prof() && (resource.data.turmaId in eu().turmasNum
+          || resource.data.get('docentesIds', []).hasAny([eu().docenteId]))
+        && mudou(['boletim','nota','faltas']);
+    }
+    // somente leitura: "Pago" nunca vem do navegador do aluno
+    match /pagamentos/{id} { allow read: if aluno() && resource.data.alunoId == eu().alunoId && resource.data.status in ['Pendente','Pago']; }
+    match /salarios/{id}   { allow read: if prof() && resource.data.docenteId == eu().docenteId; }
+    match /compras/{id}    { allow read: if logado() && resource.data.uid == request.auth.uid; }
+    match /transacoes/{id} { allow read: if logado() && resource.data.uid == request.auth.uid; }
+    match /avisos/{id} {
+      allow read: if aluno() || prof();
+      allow create: if prof() && request.resource.data.cursoId in eu().cursos;
+      allow update: if prof() && resource.data.cursoId in eu().cursos && request.resource.data.cursoId in eu().cursos;
+      allow delete: if prof() && resource.data.cursoId in eu().cursos;
+    }
+    match /{caminho=**}/colegas/{id} { allow read: if direcao(); }
   }
 }

@@ -6,6 +6,8 @@
   <title>Início | Teatro-Escola (Re)InovArte</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=Literata:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="icon" href="img/favicon.png" type="image/png">
+  <meta name="theme-color" content="#FF9500">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -16,7 +18,10 @@
     <!-- ===== HERO ===== -->
     <section class="hero" style="background-image: url('img/hero.jpg');">
       <h1 class="hero-titulo">Teatro-Escola (Re)InovArte</h1>
-      <a href="#cursos" class="botao botao-destaque hero-botao">Matricule-se já</a>
+      <div class="hero-acoes">
+        <a href="#cursos" class="botao botao-destaque hero-botao">Matricule-se já</a>
+        <a href="ja-sou-aluno.html" class="botao botao-contorno">Já sou aluno</a>
+      </div>
       <a href="#cursos" class="seta-baixo" aria-label="Ver mais conteúdo">⌄</a>
     </section>
 
@@ -27,11 +32,13 @@
     </section>
 
     <!-- ===== FOTO + SOBRE NÓS ===== -->
-    <div class="foto-separador" style="background-image: url('img/foto-sobre.jpg');"></div>
+    <div class="foto-separador separador-cursos" style="background-image: url('img/foto-sobre.jpg');"></div>
     <section class="secao sobre" id="sobre">
-      <h2>Sobre nós</h2>
-      <p>Resistência. Inovação. Arte.</p>
-      <p>Estes foram os pilares principais para o início de um projeto primoroso, que tem por objetivo transformar a vida das pessoas, não só com a atuação, mas com a compreensão da arte de atuar como uma ferramenta de evolução social, ética e filosófica de todo o mundo.</p>
+      <div class="sobre-texto">
+        <h2>Sobre nós</h2>
+        <p>Resistência. Inovação. Arte.</p>
+        <p>Estes foram os pilares principais para o início de um projeto primoroso, que tem por objetivo transformar a vida das pessoas, não só com a atuação, mas com a compreensão da arte de atuar como uma ferramenta de evolução social, ética e filosófica de todo o mundo.</p>
+      </div>
     </section>
 
     <!-- ===== DOCENTES (carrossel cíclico) ===== -->
@@ -45,7 +52,7 @@
     </section>
 
     <!-- ===== FOTO SEPARADORA ===== -->
-    <div class="foto-separador" style="background-image: url('img/foto-separador.jpg');"></div>
+    <div class="foto-separador separador-rodape" style="background-image: url('img/foto-separador.jpg');"></div>
   </main>
 
   <div id="footer-global"></div>  <!-- preenchido por partials/footer.js -->

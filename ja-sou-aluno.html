@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Já sou aluno | Teatro-Escola (Re)InovArte</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=Literata:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="icon" href="img/favicon.png" type="image/png">
+  <meta name="theme-color" content="#FF9500">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="header-global"></div>  <!-- preenchido por partials/header.js -->
+  <script src="partials/header.js"></script>
+
+  <main class="pagina">
+    <section class="secao login">
+      <form class="login-caixa" id="form-vinculo">
+        <h1>Já sou aluno</h1>
+        <label for="nome">Nome completo</label><input id="nome" required>
+        <label for="cpf">CPF</label><input id="cpf" inputmode="numeric" required>
+        <label for="numero">Número de matrícula</label><input id="numero" inputmode="numeric" required>
+        <button type="submit" class="botao botao-destaque">Continuar</button>
+        <p id="vinculo-aviso" role="status" hidden></p>
+        <div id="vinculo-conta" hidden>
+          <a class="botao botao-destaque" href="login.html?voltar=ja-sou-aluno.html">Entrar</a>
+          <a class="botao botao-contorno-escuro" href="cadastro.html?voltar=ja-sou-aluno.html">Criar conta</a>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <div id="footer-global"></div>  <!-- preenchido por partials/footer.js -->
+  <script src="partials/footer.js"></script>
+
+  <script src="js/dados.js"></script>
+  <script src="js/firebase.js" data-depois="js/componentes.js,js/site.js"></script>
+</body>
+</html>

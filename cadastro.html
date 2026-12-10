@@ -6,6 +6,8 @@
   <title>Cadastro | Teatro-Escola (Re)InovArte</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=Literata:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="icon" href="img/favicon.png" type="image/png">
+  <meta name="theme-color" content="#FF9500">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -16,6 +18,7 @@
     <!-- ===== CADASTRO (temporário, salva no navegador) ===== -->
     <section class="secao login">
       <form class="login-caixa" id="form-cadastro">
+        <img src="img/logo.png" alt="(Re)InovArte" class="login-logo">
         <h1>Criar conta</h1>
         <label for="nome">Nome completo</label>
         <input type="text" id="nome" required>
@@ -27,6 +30,8 @@
         <input type="password" id="confirmar" minlength="8" required>
         <button type="submit" class="botao botao-destaque">Criar conta</button>
         <p class="login-aviso" id="cadastro-aviso" hidden></p>
+        <button type="button" class="botao botao-google" id="entrar-google" hidden>Entrar com Google</button>
+        <p class="login-aviso" id="google-aviso" role="alert" hidden></p>
         <p class="login-rodape">Já tem conta? <a href="login.html">Entre aqui.</a></p>
       </form>
     </section>
