@@ -34,7 +34,7 @@ if (listaCursos) {
 /* ===== 2. CARROSSEL CÍCLICO DE DOCENTES (index.html) ===== */
 const trilho = document.getElementById("docentes-trilho");
 if (trilho) {
-  const docentes = db.ler("docentes").filter((d) => d.oculto !== "Sim");
+  const docentes = ordenarDocentes(db.ler("docentes")).filter((d) => d.oculto !== "Sim");
   let atual = 0;
 
   function desenharCarrossel() {

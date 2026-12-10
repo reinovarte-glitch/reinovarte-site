@@ -1410,6 +1410,23 @@ h2 {
   flex-wrap: wrap;
 }
 
+.item-arrastavel[draggable="true"] {
+  cursor: grab;
+}
+
+.item-arrastavel[draggable="true"]:active {
+  cursor: grabbing;
+}
+
+.item-arrastando {
+  opacity: .45;
+}
+
+.alvo-reordenacao {
+  outline: 2px dashed var(--laranja-escuro);
+  outline-offset: -2px;
+}
+
 .cartao-acoes {
   grid-column: 1 / -1;
 }

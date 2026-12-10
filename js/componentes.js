@@ -37,6 +37,15 @@ function docentesDoCurso(c) {
   return ids.map((id) => docentes.find((d) => d.id === id)).filter(Boolean);
 }
 
+function ordenarDocentes(docentes) {
+  return docentes.map((docente, indice) => ({
+    docente,
+    indice,
+    ordem: docente.ordem !== undefined && docente.ordem !== null && docente.ordem !== ""
+      && Number.isInteger(Number(docente.ordem)) ? Number(docente.ordem) : indice,
+  })).sort((a, b) => a.ordem - b.ordem || a.indice - b.indice).map(({ docente }) => docente);
+}
+
 // Duração do curso: número + unidade (dia, semana ou mês). Cursos antigos só tinham "duracaoSemanas".
 const UNIDADES_DURACAO = [["dia", "dia(s)"], ["semana", "semana(s)"], ["mês", "mês(es)"]];
 const duracaoDe = (c) => Number(c.duracao ?? c.duracaoSemanas ?? 0);
@@ -722,7 +731,7 @@ function gradeSemanal(aulas, { editavel = false, aoCelula, aoAula, aoMover } = {
    "materias" mostra a lista de matérias. fixo = só leitura mesmo em tabela editável.
    Opções: chave, campos, filtro, editavel, excluir, novo(), cartoes, acoes, textoVazio, ordenar,
    aoExcluir(item) (devolva false para impedir), buscaDe(item) (texto usado na busca),
-   novo() pode devolver null para cancelar a criação */
+   aoReordenar(idArrastado, idAlvo, depois), novo() pode devolver null para cancelar a criação */
 function celula(item, [chave, , tipo, fixo, extra, dica], editavel) {
   const valor = item[chave] ?? "";
   const atributoDica = dica ? ` title="${escapar(dica)}"` : "";
@@ -759,7 +768,8 @@ function celula(item, [chave, , tipo, fixo, extra, dica], editavel) {
 }
 
 function tabela({ chave, campos, filtro = () => true, editavel = false, excluir = false, novo = null,
-                  cartoes = false, acoes = [], textoVazio = "Nada por aqui ainda.", ordenar = null, aoExcluir = null, buscaDe = null }) {
+                  cartoes = false, acoes = [], textoVazio = "Nada por aqui ainda.", ordenar = null, aoExcluir = null, buscaDe = null,
+                  aoReordenar = null }) {
   const caixa = document.createElement("div");
   caixa.className = "tabela-caixa";
 
@@ -776,7 +786,7 @@ function tabela({ chave, campos, filtro = () => true, editavel = false, excluir 
 
     if (cartoes) {
       caixa.innerHTML = `<div class="cartoes">${itens.map((item) => `
-        <div class="cartao" data-id="${item.id}" data-busca="${escapar((buscaDe ? buscaDe(item) : item.nome || item.titulo || "").toLowerCase())}">
+        <div class="cartao${aoReordenar ? " item-arrastavel" : ""}" data-id="${item.id}" data-busca="${escapar((buscaDe ? buscaDe(item) : item.nome || item.titulo || "").toLowerCase())}" ${aoReordenar ? 'draggable="true"' : ""}>
           ${campos.map((c) => `<label><span${c[5] ? ` title="${escapar(c[5])}"` : ""}>${c[1]}</span>${celula(item, c, editavel)}</label>`).join("")}
           ${botoesAcao(item) ? `<div class="cartao-acoes">${botoesAcao(item)}</div>` : ""}
         </div>`).join("") || `<p class="vazio">${textoVazio}</p>`}</div>${botaoNovo}`;
@@ -786,7 +796,7 @@ function tabela({ chave, campos, filtro = () => true, editavel = false, excluir 
         <div class="tabela-rolagem"><table class="tabela">
           <thead><tr>${campos.map((c) => `<th${c[5] ? ` title="${escapar(c[5])}"` : ""}>${c[1]}</th>`).join("")}${temAcoes ? "<th></th>" : ""}</tr></thead>
           <tbody>${itens.map((item) => `
-            <tr data-id="${item.id}" data-busca="${escapar((buscaDe ? buscaDe(item) : item.nome || item.titulo || "").toLowerCase())}">
+            <tr${aoReordenar ? ' class="item-arrastavel" draggable="true"' : ""} data-id="${item.id}" data-busca="${escapar((buscaDe ? buscaDe(item) : item.nome || item.titulo || "").toLowerCase())}">
               ${campos.map((c) => `<td data-rotulo="${c[1]}"${c[5] ? ` title="${escapar(c[5])}"` : ""}>${celula(item, c, editavel)}</td>`).join("")}
               ${temAcoes ? `<td class="td-acoes"><div class="acoes">${botoesAcao(item)}</div></td>` : ""}
             </tr>`).join("") || `<tr><td colspan="${campos.length + 1}" class="vazio">${textoVazio}</td></tr>`}
@@ -797,6 +807,43 @@ function tabela({ chave, campos, filtro = () => true, editavel = false, excluir 
   }
 
   const idDe = (el) => Number(el.closest("[data-id]").dataset.id);
+
+  if (aoReordenar) {
+    const seletorItem = cartoes ? ".cartao[data-id]" : "tr[data-id]";
+    let idArrastado = null;
+    const limparMarcacoes = () => caixa.querySelectorAll(".item-arrastando, .alvo-reordenacao")
+      .forEach((el) => el.classList.remove("item-arrastando", "alvo-reordenacao"));
+
+    caixa.addEventListener("dragstart", (e) => {
+      const item = e.target.closest(seletorItem);
+      if (!item || !caixa.contains(item)) return;
+      if (e.target.closest("input, select, textarea, button, a")) { e.preventDefault(); return; }
+      idArrastado = item.dataset.id;
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("text/plain", idArrastado);
+      item.classList.add("item-arrastando");
+    });
+    caixa.addEventListener("dragover", (e) => {
+      if (!idArrastado) return;
+      const alvo = e.target.closest(seletorItem);
+      if (!alvo || alvo.dataset.id === idArrastado) return;
+      e.preventDefault();
+      caixa.querySelectorAll(".alvo-reordenacao").forEach((el) => el.classList.remove("alvo-reordenacao"));
+      alvo.classList.add("alvo-reordenacao");
+    });
+    caixa.addEventListener("drop", (e) => {
+      if (!idArrastado) return;
+      const alvo = e.target.closest(seletorItem);
+      if (!alvo || alvo.dataset.id === idArrastado) { limparMarcacoes(); return; }
+      e.preventDefault();
+      const caixaAlvo = alvo.getBoundingClientRect();
+      aoReordenar(Number(idArrastado), Number(alvo.dataset.id), e.clientY >= caixaAlvo.top + caixaAlvo.height / 2);
+      idArrastado = null;
+      desenhar();
+      limparMarcacoes();
+    });
+    caixa.addEventListener("dragend", () => { idArrastado = null; limparMarcacoes(); });
+  }
 
   // Editar um campo: salva na hora
   caixa.addEventListener("change", (e) => {

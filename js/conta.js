@@ -997,6 +997,22 @@ const ABAS = [
 
   { id: "dir-docentes", grupo: "Direção", titulo: "Docentes", tipos: ["direcao"], abrir() {
       const emCards = estado.vistaDocentes === "cards";
+      const docentesAtuais = ordenarDocentes(db.ler("docentes"));
+      const indiceInicial = new Map(docentesAtuais.map((d, i) => [d.id, i]));
+      const ordemDe = (d) => d.ordem !== undefined && d.ordem !== null && d.ordem !== ""
+        && Number.isInteger(Number(d.ordem)) ? Number(d.ordem) : indiceInicial.get(d.id) ?? 0;
+      const proximaOrdem = () => Math.max(-1, ...ordenarDocentes(db.ler("docentes")).map(ordemDe)) + 1;
+      const reordenarDocentes = (idArrastado, idAlvo, depois) => {
+        const lista = ordenarDocentes(db.ler("docentes"));
+        const origem = lista.findIndex((d) => d.id === idArrastado);
+        const indiceAlvo = lista.findIndex((d) => d.id === idAlvo);
+        if (origem < 0 || indiceAlvo < 0) return;
+        const [docente] = lista.splice(origem, 1);
+        let destino = lista.findIndex((d) => d.id === idAlvo);
+        if (depois) destino++;
+        lista.splice(destino, 0, docente);
+        db.salvar("docentes", lista.map((d, ordem) => ({ ...d, ordem })));
+      };
       const busca = document.createElement("input");
       busca.type = "search"; busca.className = "busca"; busca.placeholder = "Buscar docente por nome ou área…";
       busca.value = estado.buscaDocente;
@@ -1015,10 +1031,12 @@ const ABAS = [
       barra.className = "barra-ferramentas";
       barra.append(busca, vista);
 
-      aba("Docentes", barra, tabela({ chave: "docentes", cartoes: emCards, editavel: true, excluir: true,
+      aba("Docentes", barra, "<p class='dica'>Arraste os cartões ou as linhas para ordenar o carrossel inicial. Isso não altera as matérias ou cursos lecionados.</p>",
+        tabela({ chave: "docentes", cartoes: emCards, editavel: true, excluir: true,
         buscaDe: (d) => `${d.nome} ${d.area}`, textoVazio: "Nenhum docente cadastrado.",
+        ordenar: (a, b) => ordemDe(a) - ordemDe(b), aoReordenar: reordenarDocentes,
         campos: [["foto", "Foto", "foto:5/7"], ["nome", "Nome", "text"], ["email", "E-mail de acesso", "text"], ["area", "Área", "text"], ["rede", "Rede social (link)", "text"], ["oculto", "Ocultar da página inicial", "caixa"]],
-        novo: () => ({ nome: "Novo docente", area: "", foto: "img/docente.jpg", rede: "" }) }));
+        novo: () => ({ nome: "Novo docente", area: "", foto: "img/docente.jpg", rede: "", ordem: proximaOrdem() }) }));
       busca.dispatchEvent(new Event("input"));
   } },
 
