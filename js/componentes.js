@@ -731,7 +731,8 @@ function gradeSemanal(aulas, { editavel = false, aoCelula, aoAula, aoMover } = {
    "materias" mostra a lista de matérias. fixo = só leitura mesmo em tabela editável.
    Opções: chave, campos, filtro, editavel, excluir, novo(), cartoes, acoes, textoVazio, ordenar,
    aoExcluir(item) (devolva false para impedir), buscaDe(item) (texto usado na busca),
-   aoReordenar(idArrastado, idAlvo, depois), novo() pode devolver null para cancelar a criação */
+   aoReordenar(idArrastado, idAlvo, depois), aoDesenhar(caixa) após cada renderização,
+   novo() pode devolver null para cancelar a criação */
 function celula(item, [chave, , tipo, fixo, extra, dica], editavel) {
   const valor = item[chave] ?? "";
   const atributoDica = dica ? ` title="${escapar(dica)}"` : "";
@@ -769,7 +770,7 @@ function celula(item, [chave, , tipo, fixo, extra, dica], editavel) {
 
 function tabela({ chave, campos, filtro = () => true, editavel = false, excluir = false, novo = null,
                   cartoes = false, acoes = [], textoVazio = "Nada por aqui ainda.", ordenar = null, aoExcluir = null, buscaDe = null,
-                  aoReordenar = null }) {
+                  aoReordenar = null, aoDesenhar = null }) {
   const caixa = document.createElement("div");
   caixa.className = "tabela-caixa";
 
@@ -803,6 +804,7 @@ function tabela({ chave, campos, filtro = () => true, editavel = false, excluir 
           </tbody>
         </table></div>${botaoNovo}`;
     }
+    aoDesenhar?.(caixa);
     window.aposDesenhar?.();
   }
 

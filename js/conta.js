@@ -23,7 +23,7 @@ const conteudo = document.getElementById("conta-conteudo");
 const estado = {
   matriculaAluno: null, turmaProfessor: null, cursoGrade: 0,
   tipoPagamento: "alunos", busca: "", abertos: new Set(), turmaSelecionada: null, cursoSemTurmaSelecionado: null,
-  vistaDocentes: "cards", buscaDocente: "",
+  buscaDocente: "", buscaAlunos: "", ordenacaoAlunos: "matricula-asc",
 };
 
 
@@ -996,7 +996,6 @@ const ABAS = [
   } },
 
   { id: "dir-docentes", grupo: "Direção", titulo: "Docentes", tipos: ["direcao"], abrir() {
-      const emCards = estado.vistaDocentes === "cards";
       const docentesAtuais = ordenarDocentes(db.ler("docentes"));
       const indiceInicial = new Map(docentesAtuais.map((d, i) => [d.id, i]));
       const ordemDe = (d) => d.ordem !== undefined && d.ordem !== null && d.ordem !== ""
@@ -1019,20 +1018,8 @@ const ABAS = [
       busca.addEventListener("input", () => { estado.buscaDocente = busca.value; });
       ligarBuscaLinhas(busca);
 
-      // alterna entre cards e lista (lembra a escolha)
-      const vista = document.createElement("div");
-      vista.className = "vista-alterna"; vista.setAttribute("role", "group"); vista.setAttribute("aria-label", "Modo de exibição");
-      [["cards", "Cards"], ["lista", "Lista"]].forEach(([v, texto]) => {
-        const b = botao(texto, () => { estado.vistaDocentes = v; abrirAbaDoEndereco(); }, "vista-botao" + (v === estado.vistaDocentes ? " ativo" : ""));
-        b.setAttribute("aria-pressed", v === estado.vistaDocentes);
-        vista.append(b);
-      });
-      const barra = document.createElement("div");
-      barra.className = "barra-ferramentas";
-      barra.append(busca, vista);
-
-      aba("Docentes", barra, "<p class='dica'>Arraste os cartões ou as linhas para ordenar o carrossel inicial. Isso não altera as matérias ou cursos lecionados.</p>",
-        tabela({ chave: "docentes", cartoes: emCards, editavel: true, excluir: true,
+      aba("Docentes", busca, "<p class='dica'>Arraste as linhas para ordenar o carrossel inicial. Isso não altera as matérias ou cursos lecionados.</p>",
+        tabela({ chave: "docentes", editavel: true, excluir: true,
         buscaDe: (d) => `${d.nome} ${d.area}`, textoVazio: "Nenhum docente cadastrado.",
         ordenar: (a, b) => ordemDe(a) - ordemDe(b), aoReordenar: reordenarDocentes,
         campos: [["foto", "Foto", "foto:5/7"], ["nome", "Nome", "text"], ["email", "E-mail de acesso", "text"], ["area", "Área", "text"], ["rede", "Rede social (link)", "text"], ["oculto", "Ocultar da página inicial", "caixa"]],
@@ -1108,22 +1095,82 @@ const ABAS = [
   { id: "dir-alunos", grupo: "Direção", titulo: "Cadastro de alunos", tipos: ["direcao"], abrir() {
       const busca = document.createElement("input");
       busca.type = "search"; busca.className = "busca"; busca.placeholder = "Buscar aluno pelo nome…";
+      busca.value = estado.buscaAlunos;
+      busca.addEventListener("input", () => { estado.buscaAlunos = busca.value; });
       const statusSalvamento = document.createElement("p");
       statusSalvamento.className = "dica";
       statusSalvamento.dataset.salvamentoAlunos = "";
       statusSalvamento.textContent = "As alterações são salvas automaticamente.";
       ligarBuscaLinhas(busca);
+      const ordenar = dropdown("Ordenar", [
+        ["matricula-asc", "Matrícula crescente"], ["matricula-desc", "Matrícula decrescente"],
+        ["nome-asc", "Nome A–Z"], ["nome-desc", "Nome Z–A"],
+      ], estado.ordenacaoAlunos, (valor) => { estado.ordenacaoAlunos = valor; });
+      const barra = document.createElement("div");
+      barra.className = "barra-ferramentas";
+      barra.append(busca, ordenar);
+      const compararAlunos = (a, b) => {
+        const crescente = estado.ordenacaoAlunos.endsWith("asc");
+        const comparar = estado.ordenacaoAlunos.startsWith("matricula")
+          ? (Number(a.numero) || 0) - (Number(b.numero) || 0)
+          : String(a.nome || "").localeCompare(String(b.nome || ""), "pt-BR", { sensitivity: "base" });
+        return crescente ? comparar : -comparar;
+      };
+      const formatarCpf = (valor) => {
+        const digitos = String(valor || "").replace(/\D/g, "").slice(0, 11);
+        return digitos.slice(0, 3)
+          + (digitos.length > 3 ? `.${digitos.slice(3, 6)}` : "")
+          + (digitos.length > 6 ? `.${digitos.slice(6, 9)}` : "")
+          + (digitos.length > 9 ? `-${digitos.slice(9)}` : "");
+      };
+      const formatarTelefone = (valor) => {
+        let digitos = String(valor || "").replace(/\D/g, "");
+        if ((digitos.length === 12 || digitos.length === 13) && digitos.startsWith("55")) digitos = digitos.slice(2);
+        digitos = digitos.slice(0, 11);
+        if (digitos.length < 2) return digitos ? `(${digitos}` : "";
+        const ddd = digitos.slice(0, 2), numero = digitos.slice(2);
+        if (digitos.length === 2) return `(${ddd})`;
+        if (digitos.length <= 6) return `(${ddd})${numero}`;
+        if (digitos.length <= 10) return `(${ddd})${digitos.slice(2, 6)}-${digitos.slice(6)}`;
+        return `(${ddd})${digitos.slice(2, 7)}-${digitos.slice(7)}`;
+      };
+      const mascararCampo = (campo) => (input, preservarCursor) => {
+        const valor = input.value, posicao = input.selectionStart ?? valor.length;
+        const digitosAntes = valor.slice(0, posicao).replace(/\D/g, "").length;
+        const formatado = campo === "cpf" ? formatarCpf(valor) : formatarTelefone(valor);
+        input.value = formatado;
+        if (preservarCursor) {
+          let cursor = 0, encontrados = 0;
+          while (cursor < formatado.length && encontrados < digitosAntes) {
+            if (/\d/.test(formatado[cursor])) encontrados++;
+            cursor++;
+          }
+          if (!digitosAntes && campo === "telefone" && formatado.startsWith("(")) cursor = 1;
+          if (digitosAntes >= valor.replace(/\D/g, "").length) cursor = formatado.length;
+          input.setSelectionRange(cursor, cursor);
+        }
+      };
+      const aplicarMascaras = (caixa) => {
+        caixa.querySelectorAll('[data-campo="cpf"], [data-campo="telefone"]').forEach((input) => {
+          mascararCampo(input.dataset.campo)(input, false);
+        });
+      };
       carregarRascunho();
+      const cadastro = tabela({ chave: "rascunho", editavel: true, excluir: true, ordenar: compararAlunos,
+        aoDesenhar: aplicarMascaras,
+        campos: [["numero", "Matrícula", "text"], ["nome", "Nome", "text"], ["cpf", "CPF", "text"], ["email", "E-mail de acesso", "email"], ["telefone", "Telefone", "text"]],
+        novo: () => ({ nome: "Novo aluno", email: "", telefone: "" }),
+        aoExcluir(aluno) {
+          const vinculado = db.ler("matriculas").some((m) => m.alunoId === aluno.id) || db.ler("pagamentos").some((p) => p.alunoId === aluno.id);
+          if (vinculado) alert(`${aluno.nome} tem matrícula ou cobrança. Remova esses vínculos antes de apagar o cadastro.`);
+          return !vinculado;
+        } });
+      cadastro.addEventListener("input", (e) => {
+        const input = e.target.closest('[data-campo="cpf"], [data-campo="telefone"]');
+        if (input) mascararCampo(input.dataset.campo)(input, true);
+      });
       aba("Cadastro de alunos",
-        statusSalvamento, busca,
-        tabela({ chave: "rascunho", editavel: true, excluir: true, ordenar: (a, b) => a.nome.localeCompare(b.nome),
-          campos: [["numero", "Matrícula", "text"], ["nome", "Nome", "text"], ["cpf", "CPF", "text"], ["email", "E-mail de acesso", "email"], ["telefone", "Telefone", "text"]],
-          novo: () => ({ nome: "Novo aluno", email: "", telefone: "" }),
-          aoExcluir(aluno) {
-            const vinculado = db.ler("matriculas").some((m) => m.alunoId === aluno.id) || db.ler("pagamentos").some((p) => p.alunoId === aluno.id);
-            if (vinculado) alert(`${aluno.nome} tem matrícula ou cobrança. Remova esses vínculos antes de apagar o cadastro.`);
-            return !vinculado;
-          } }));
+        statusSalvamento, barra, cadastro);
       conteudo.append(botao("Apagar todos os alunos", () => {
         if (temRascunhoPendente() || salvandoRascunho) {
           alert("Aguarde o salvamento automático antes de apagar os alunos.");
