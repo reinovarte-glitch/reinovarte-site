@@ -8,7 +8,7 @@
    Formato de cada registro, para referência:
    docentes   { id, nome, email, area, foto, rede }
    cursos     { id, nome, descricao, horario, duracao, duracaoUnidade: "dia"|"semana"|"mês" }   o curso não tem docente: quem leciona é definido em cada matéria
-   planos     { id, cursoId, nome, valor, unidade, materias }   materias = quantas o plano deixa escolher (0 = sem limite)
+   planos     { id, cursoId, nome, valor, unidade, parcelas, materias }   parcelas = quantidade se unidade for "parcela"; materias = quantas o plano deixa escolher (0 = sem limite)
    materias   { id, cursoId, nome, disponivel: "Sim"|"Não", docenteIds, docenteId, horasAula }   cadastro legado pode ter docentes por matéria
    grade      { id, cursoId, materiaId, dia (0 = domingo ... 6), inicio, fim, sala }   materiaId 0 = curso inteiro
    alunos     { id, nome, nomeExibicao, email, telefone, nascimento, contato }

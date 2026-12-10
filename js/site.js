@@ -15,7 +15,7 @@ const professores = (c) => {
 const listaCursos = document.getElementById("lista-cursos");
 if (listaCursos) {
   const planos = db.ler("planos");
-  listaCursos.innerHTML = db.ler("cursos").map((c) => {
+  listaCursos.innerHTML = db.ler("cursos").filter((c) => c.oculto !== "Sim").map((c) => {
     const valores = planos.filter((p) => p.cursoId === c.id && p.valor).map((p) => p.valor);
     const preco = valores.length ? `A partir de ${formatar.dinheiro(Math.min(...valores))}` : "Valor a consultar";
     return `

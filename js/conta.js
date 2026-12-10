@@ -582,7 +582,7 @@ function modalBoletim(id) {
 }
 
 const curso = (id) => db.ler("cursos").find((c) => c.id === id);
-const alunoLogado = () => db.ler("alunos").find((a) => a.email === usuario.email);
+const alunoLogado = () => db.ler("alunos").find((a) => usuario.alunoId ? a.id === usuario.alunoId : a.email === usuario.email);
 const minhasMatriculas = () => {
   const eu = alunoLogado();
   return eu ? db.ler("matriculas").filter((m) => m.alunoId === eu.id && m.status === "Ativa") : [];
@@ -657,7 +657,8 @@ const nomeExibicaoAluno = (id) => {
 
 // Aulas da semana de uma matrícula (só as matérias escolhidas, se o curso tiver matérias)
 function aulasDaMatricula(m) {
-  return db.ler("grade").filter((g) => g.cursoId === m.cursoId && (!temMaterias(m.cursoId) || g.materiaId === 0 || (m.materias || []).includes(g.materiaId)));
+  return db.ler("grade").filter((g) => g.dia !== 0 && g.cursoId === m.cursoId
+    && (!temMaterias(m.cursoId) || g.materiaId === 0 || (m.materias || []).includes(g.materiaId)));
 }
 
 // O professor vê os cursos onde leciona alguma matéria.
@@ -922,27 +923,75 @@ const ABAS = [
         abrirAbaDoEndereco();
         document.querySelector(`[data-chave="curso-${id}"]`)?.scrollIntoView({ block: "center" });
       });
-      const blocos = db.ler("cursos").map((c) => colapsavel("curso-" + c.id, escapar(c.nome), [
+      const colunaCurso = (titulo, conteudos) => {
+        const coluna = document.createElement("section");
+        coluna.className = "curso-editor-coluna";
+        const tituloColuna = document.createElement("h3");
+        tituloColuna.textContent = titulo;
+        coluna.append(tituloColuna, ...conteudos);
+        return coluna;
+      };
+      const blocos = db.ler("cursos").map((c) => {
+        const card = colapsavel("curso-" + c.id, escapar(c.nome), [
         // 1) dados principais
         tabela({ chave: "cursos", cartoes: true, editavel: true, filtro: (x) => x.id === c.id,
-          campos: [["nome", "Nome", "text"], ["descricao", "Descrição", "textarea"], ["horario", "Horário (texto)", "text"], ["horasAula", "Horas por aula (padrão)", "number"],
-            ["duracao", "Duração", "number"], ["duracaoUnidade", "Duração em", UNIDADES_DURACAO]] }),
-        // 2) matérias
+          campos: [["nome", "Título do curso", "text"], ["descricao", "Descrição", "textarea"], ["horario", "Horário", "text"],
+            ["horasAula", "Horas por aula", "number"], ["duracao", "Duração", "number"],
+            ["duracaoUnidade", "Duração em", UNIDADES_DURACAO], ["oculto", "Ocultar da página inicial", "caixa"]] }),
         '<h3 class="titulo-bloco">Matérias</h3>',
-        tabela({ chave: "materias", editavel: true, excluir: true, filtro: (m) => m.cursoId === c.id, textoVazio: "Nenhuma matéria ainda. Use “Adicionar”.",
-          campos: [["nome", "Matéria", "text"], ["disponivel", "Disponível no semestre?", "caixa"], 
-            ["horasAula", "Horas por aula", "number"]],
+        tabela({ chave: "materias", editavel: true, excluir: true, filtro: (m) => m.cursoId === c.id, textoVazio: "Nenhuma matéria cadastrada.",
+          campos: [["nome", "Nome", "text"], ["disponivel", "Disponível?", "caixa"],
+            ["horasAula", "HPA", "number", false, null, "Horas por aula"]],
           novo: () => ({ cursoId: c.id, nome: "Nova matéria", disponivel: "Sim", horasAula: "" }) }),
-        // 3) modalidades (embaixo das matérias)
         '<h3 class="titulo-bloco">Modalidades (opcional)</h3>',
         "<p class='dica'>Nº de matérias = quantas o aluno escolhe nessa modalidade (0 = sem limite).</p>",
-        tabela({ chave: "planos", editavel: true, excluir: true, filtro: (p) => p.cursoId === c.id,
-          campos: [["nome", "Modalidade", "text"], ["valor", "Valor", "dinheiro"], ["unidade", "Por", [["mês", "mês"], ["parcela", "parcela"], ["", "—"]]],
-            ["materias", "Nº de matérias", "number"]],
-          novo: () => ({ cursoId: c.id, nome: "Nova modalidade", valor: 0, unidade: "mês", materias: 1 }) }),
+        tabela({ chave: "planos", cartoes: true, editavel: true, excluir: true, filtro: (p) => p.cursoId === c.id,
+          campos: [["nome", "Modalidade", "text"], ["valor", "Valor", "dinheiro"], ["unidade", "Cobrança", [["mês", "mês"], ["parcela", "parcela"], ["", "—"]]],
+            ["parcelas", "Nº de parcelas", "integer"], ["materias", "Nº de matérias", "number"]],
+          novo: () => ({ cursoId: c.id, nome: "Nova modalidade", valor: 0, unidade: "mês", parcelas: 1, materias: 1 }) }),
         `<hr class="separador">`,
         botao("Remover curso", () => removerCurso(c), "botao-texto botao-perigo"),
-      ]));
+        ]);
+        const corpo = card.querySelector(".colapsavel-corpo");
+        const [dados, , materiasLista, , modalidadesDica, modalidadesLista, , remover] = [...corpo.children];
+        const atualizarCamposParcelas = () => {
+          modalidadesLista.querySelectorAll(".cartao").forEach((modalidade) => {
+            const unidade = modalidade.querySelector('[data-campo="unidade"]')?.value;
+            const campoParcelas = modalidade.querySelector('[data-campo="parcelas"]')?.closest("label");
+            if (campoParcelas) campoParcelas.hidden = unidade !== "parcela";
+          });
+        };
+        atualizarCamposParcelas();
+        modalidadesLista.addEventListener("change", (e) => {
+          if (e.target.matches('[data-campo="unidade"]')) atualizarCamposParcelas();
+        });
+        modalidadesLista.addEventListener("click", (e) => {
+          if (e.target.closest("[data-adicionar], [data-excluir]")) atualizarCamposParcelas();
+        });
+        const horasAulaCurso = dados.querySelector('[data-campo="horasAula"]');
+        const atualizarHorasAulaCurso = () => {
+          const temMaterias = db.ler("materias").some((materia) => materia.cursoId === c.id);
+          horasAulaCurso.disabled = temMaterias;
+          horasAulaCurso.title = temMaterias ? "Defina as horas por aula em cada matéria." : "";
+        };
+        atualizarHorasAulaCurso();
+        materiasLista.addEventListener("click", (e) => {
+          if (e.target.closest("[data-adicionar], [data-excluir]")) atualizarHorasAulaCurso();
+        });
+        const grade = document.createElement("div");
+        grade.className = "curso-editor-grade";
+        grade.append(
+          colunaCurso("Dados do curso", [dados]),
+          colunaCurso("Modalidades", [modalidadesDica, modalidadesLista]),
+          colunaCurso("Matérias", [materiasLista]),
+        );
+        const rodape = document.createElement("div");
+        rodape.className = "curso-editor-rodape";
+        rodape.append(remover);
+        corpo.replaceChildren(grade, rodape);
+        card.classList.add("curso-admin-card");
+        return card;
+      });
       aba("Cursos e matérias", novoCurso, avisoOrfaos(), blocos.length ? blocos : `<p class="vazio">Nenhum curso cadastrado. Use “Novo curso”.</p>`);
   } },
 
@@ -1041,24 +1090,30 @@ const ABAS = [
   { id: "dir-alunos", grupo: "Direção", titulo: "Cadastro de alunos", tipos: ["direcao"], abrir() {
       const busca = document.createElement("input");
       busca.type = "search"; busca.className = "busca"; busca.placeholder = "Buscar aluno pelo nome…";
+      const statusSalvamento = document.createElement("p");
+      statusSalvamento.className = "dica";
+      statusSalvamento.dataset.salvamentoAlunos = "";
+      statusSalvamento.textContent = "As alterações são salvas automaticamente.";
       ligarBuscaLinhas(busca);
       carregarRascunho();
-      const salvar = botao("Salvar alterações", async () => {
-        if (await salvarAlunos()) { abrirAbaDoEndereco(); alert("Alterações salvas."); }
-      }, "botao botao-destaque");
       aba("Cadastro de alunos",
-        "<p class='dica'>Nada é gravado até você clicar em “Salvar alterações”.</p>", busca,
+        statusSalvamento, busca,
         tabela({ chave: "rascunho", editavel: true, excluir: true, ordenar: (a, b) => a.nome.localeCompare(b.nome),
-          campos: [["numero", "Matrícula", "text"], ["nome", "Nome", "text"], ["cpf", "CPF", "text"], ["email", "E-mail", "text"], ["telefone", "Telefone", "text"]],
+          campos: [["numero", "Matrícula", "text"], ["nome", "Nome", "text"], ["cpf", "CPF", "text"], ["email", "E-mail de acesso", "email"], ["telefone", "Telefone", "text"]],
           novo: () => ({ nome: "Novo aluno", email: "", telefone: "" }),
           aoExcluir(aluno) {
             const vinculado = db.ler("matriculas").some((m) => m.alunoId === aluno.id) || db.ler("pagamentos").some((p) => p.alunoId === aluno.id);
             if (vinculado) alert(`${aluno.nome} tem matrícula ou cobrança. Remova esses vínculos antes de apagar o cadastro.`);
             return !vinculado;
           } }));
-      conteudo.append(salvar);
-      conteudo.append(botao("Apagar todos os alunos", () => (pendente = false, apagarTudo)(
-        "Apagar TODOS os alunos?\nIsso apaga também as matrículas e as cobranças de alunos.", ["alunos", "matriculas", "pagamentos"]), "botao-texto botao-perigo"));
+      conteudo.append(botao("Apagar todos os alunos", () => {
+        if (temRascunhoPendente() || salvandoRascunho) {
+          alert("Aguarde o salvamento automático antes de apagar os alunos.");
+          return;
+        }
+        apagarTudo("Apagar TODOS os alunos?\nIsso apaga também as matrículas e as cobranças de alunos.",
+          ["alunos", "matriculas", "pagamentos"]);
+      }, "botao-texto botao-perigo"));
       busca.dispatchEvent(new Event("input"));
   } },
 
@@ -1203,7 +1258,7 @@ function modalAula({ aula = null, dia = 1, inicio = "19:00", cursoId = null }) {
     <div class="form-modal">
       <label>Curso <select id="a-curso">${cursos.map((c) => `<option value="${c.id}">${escapar(c.nome)}</option>`).join("")}</select></label>
       <label>Matéria <select id="a-materia"></select></label>
-      <label>Dia da semana <select id="a-dia">${DIAS.map((d, i) => `<option value="${i}">${d}</option>`).join("")}</select></label>
+      <label>Dia da semana <select id="a-dia">${DIAS.slice(1).map((d, i) => `<option value="${i + 1}">${d}</option>`).join("")}</select></label>
       <label>Início <input type="time" id="a-inicio" value="${aula?.inicio || inicio}"></label>
       <label>Duração (horas) <input type="number" id="a-dur" min="0.5" max="12" step="0.5"
         value="${aula ? (minutos(aula.fim) - minutos(aula.inicio)) / 60 : 1}"></label>
@@ -1491,50 +1546,135 @@ function painelTurma(c, turma) {
 }
 
 
-/* --- Cadastro de alunos: edita num rascunho e só grava em "Salvar alterações" --- */
-let rascunho = [], pendente = false;
+/* --- Cadastro de alunos: mantém um rascunho local e salva cada edição automaticamente --- */
+let rascunho = [], revisaoRascunho = 0, revisaoSalva = 0, salvandoRascunho = false;
+const navegacoesAguardandoSalvamento = [];
 const lerBase = db.ler.bind(db), salvarBase = db.salvar;
 db.ler = (chave) => (chave === "rascunho" ? structuredClone(rascunho) : lerBase(chave));
 db.salvar = (chave, lista) => {
   if (chave !== "rascunho") return salvarBase(chave, lista);
+  let ultimo = Math.max(105, ...db.ler("alunos").map((a) => Number(a.numero) || 0),
+    ...lista.map((a) => Number(a.numero) || 0));
+  lista.forEach((a) => {
+    if (!String(a.numero || "").trim()) a.numero = String(++ultimo);
+    a.email = String(a.email || "").trim().toLowerCase();
+  });
   rascunho = structuredClone(lista);
-  pendente = true;
+  revisaoRascunho++;
+  mostrarStatusSalvamento("Salvando automaticamente…");
+  void salvarRascunhoAutomaticamente();
 };
 
 function carregarRascunho() {
-  if (pendente) return; // não perde o que ainda não foi salvo
+  if (revisaoRascunho > revisaoSalva) return;
   numerarAlunos();
   const cpfs = db.ler("cpfs");
   rascunho = db.ler("alunos").map((a) => ({ ...a, cpf: cpfs.find((c) => c.id === a.id)?.cpf || "" }));
 }
 
-async function salvarAlunos() {
+function mostrarStatusSalvamento(texto) {
+  const status = document.querySelector("[data-salvamento-alunos]");
+  if (status) status.textContent = texto;
+}
+
+async function salvarRascunhoAutomaticamente() {
+  if (salvandoRascunho) return;
+  salvandoRascunho = true;
+  while (revisaoSalva < revisaoRascunho) {
+    const revisao = revisaoRascunho;
+    const snapshot = structuredClone(rascunho);
+    const resultado = await salvarAlunos(snapshot);
+    if (resultado?.salvo) {
+      revisaoSalva = revisao;
+      resultado.falhasEmail.forEach((falha) => {
+        const aluno = rascunho.find((a) => a.id === falha.id);
+        if (aluno && String(aluno.email || "").trim().toLowerCase() === falha.emailSolicitado) {
+          aluno.email = falha.emailAnterior;
+        }
+        const linha = [...document.querySelectorAll(".tabela-caixa [data-id]")]
+          .find((el) => el.dataset.id === String(falha.id));
+        const campoEmail = linha?.querySelector('[data-campo="email"]');
+        if (campoEmail && campoEmail.value.trim().toLowerCase() === falha.emailSolicitado) {
+          campoEmail.value = falha.emailAnterior;
+        }
+      });
+      if (revisao === revisaoRascunho) {
+        if (resultado.falhasEmail.length) {
+          const nomes = resultado.falhasEmail.map((falha) => falha.nome).join(", ");
+          mostrarStatusSalvamento(`Cadastro salvo; não foi possível alterar o e-mail de acesso de ${nomes}: ${resultado.falhasEmail[0].mensagem}`);
+        } else {
+          mostrarStatusSalvamento("Todas as alterações foram salvas.");
+        }
+      }
+    } else if (revisao === revisaoRascunho) {
+      mostrarStatusSalvamento("Há alterações que ainda não foram salvas.");
+      break;
+    }
+  }
+  salvandoRascunho = false;
+  if (revisaoSalva === revisaoRascunho) {
+    const aguardando = navegacoesAguardandoSalvamento.splice(0);
+    aguardando.forEach((seguir) => seguir());
+  }
+}
+
+function mensagemErroEmail(e) {
+  const mensagens = {
+    "functions/not-found": "A função de alteração de e-mail ainda não foi publicada no Firebase.",
+    "functions/permission-denied": "Somente a Direção pode alterar o e-mail de acesso.",
+    "functions/failed-precondition": e.message,
+    "functions/already-exists": "Este e-mail já pertence a outra conta.",
+    "functions/invalid-argument": "Informe um e-mail válido.",
+    "functions/unavailable": "Não foi possível conectar ao serviço de alteração de e-mail.",
+    "functions/internal": "A função de alteração de e-mail não respondeu. Confirme se ela foi publicada no Firebase.",
+  };
+  return mensagens[e.code] || e.message || "Não foi possível alterar o e-mail de acesso.";
+}
+
+async function salvarAlunos(alunos) {
   const digitos = (a) => String(a.cpf || "").replace(/\D/g, "");
   const normalizarEmail = (a) => String(a.email || "").trim().toLowerCase();
   const emailValido = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  const ruim = rascunho.find((a) => digitos(a) && digitos(a).length !== 11);
-  if (ruim) { alert(`O CPF de ${ruim.nome} precisa ter 11 números.`); return false; }
-  const numeros = rascunho.map((a) => String(a.numero || "").trim()).filter(Boolean);
-  if (new Set(numeros).size !== numeros.length) { alert("Há dois alunos com o mesmo número de matrícula."); return false; }
-  const emailRuim = rascunho.find((a) => normalizarEmail(a) && !emailValido.test(normalizarEmail(a)));
-  if (emailRuim) { alert(`O e-mail de ${emailRuim.nome} não parece válido.`); return false; }
+  const ruim = alunos.find((a) => digitos(a) && digitos(a).length !== 11);
+  if (ruim) { alert(`O CPF de ${ruim.nome} precisa ter 11 números.`); return { salvo: false, falhasEmail: [] }; }
+  const numeros = alunos.map((a) => String(a.numero || "").trim()).filter(Boolean);
+  if (new Set(numeros).size !== numeros.length) { alert("Há dois alunos com o mesmo número de matrícula."); return { salvo: false, falhasEmail: [] }; }
+  const emailRuim = alunos.find((a) => normalizarEmail(a) && !emailValido.test(normalizarEmail(a)));
+  if (emailRuim) { alert(`O e-mail de ${emailRuim.nome} não parece válido.`); return { salvo: false, falhasEmail: [] }; }
 
   let ultimo = Math.max(105, ...numeros.map((n) => Number(n) || 0));
-  rascunho.forEach((a) => { if (!String(a.numero || "").trim()) a.numero = String(++ultimo); });
+  alunos.forEach((a) => { if (!String(a.numero || "").trim()) a.numero = String(++ultimo); });
   try {
     const atuais = new Map(db.ler("alunos").map((a) => [a.id, a]));
-    const emailsAlterados = rascunho.filter((a) => a.uid
-      && normalizarEmail(a) !== normalizarEmail(atuais.get(a.id) || {}));
+    const falhasEmail = [];
+    alunos.forEach((a) => {
+      const atual = atuais.get(a.id);
+      if (a.uid && !normalizarEmail(a) && normalizarEmail(atual || {})) a.email = atual.email;
+    });
+    const emailsAlterados = alunos.filter((a) => a.uid
+      && normalizarEmail(a) && normalizarEmail(a) !== normalizarEmail(atuais.get(a.id) || {}));
     for (const aluno of emailsAlterados) {
-      if (!normalizarEmail(aluno)) throw new Error(`O e-mail de acesso de ${aluno.nome} não pode ficar vazio.`);
-      if (typeof db.alterarEmailAluno !== "function") {
-        throw new Error("A alteração do e-mail de acesso exige a função segura do Firebase.");
+      try {
+        if (typeof db.alterarEmailAluno !== "function") {
+          throw new Error("A alteração do e-mail de acesso exige a função segura do Firebase.");
+        }
+        await db.alterarEmailAluno(aluno.id, normalizarEmail(aluno));
+      } catch (e) {
+        console.error(e);
+        const emailAnterior = normalizarEmail(atuais.get(aluno.id) || {});
+        falhasEmail.push({
+          id: aluno.id,
+          nome: aluno.nome,
+          emailSolicitado: normalizarEmail(aluno),
+          emailAnterior,
+          mensagem: mensagemErroEmail(e),
+        });
+        aluno.email = emailAnterior;
       }
-      await db.alterarEmailAluno(aluno.id, normalizarEmail(aluno));
     }
-    rascunho.forEach((a) => { a.email = normalizarEmail(a); });
+    alunos.forEach((a) => { a.email = normalizarEmail(a); });
     const antigos = db.ler("cpfs"), cpfs = [];
-    for (const a of rascunho.filter(digitos)) {
+    for (const a of alunos.filter(digitos)) {
       const codigo = await codigoVinculo(a.numero, a.cpf, a.nome);
       await db.salvarVinculo(codigo, { alunoId: a.id });
       cpfs.push({ id: a.id, cpf: a.cpf, codigo });
@@ -1542,27 +1682,32 @@ async function salvarAlunos() {
     // códigos de dados que mudaram ou de alunos removidos deixam de valer
     for (const v of antigos.filter((v) => !cpfs.some((c) => c.codigo === v.codigo))) await db.salvarVinculo(v.codigo, { alunoId: 0 });
     await db.salvar("cpfs", cpfs); // lista separada, que só a Direção lê
-    await db.salvar("alunos", rascunho.map(({ cpf, ...a }) => a));
+    await db.salvar("alunos", alunos.map(({ cpf, ...a }) => a));
+    return { salvo: true, falhasEmail };
   } catch (e) {
     console.error(e);
-    alert(e.message || "Não foi possível salvar. Confira se o Firestore está configurado.");
-    return false;
+    alert(mensagemErroEmail(e) || "Não foi possível salvar. Confira se o Firestore está configurado.");
+    return { salvo: false, falhasEmail: [] };
   }
-  pendente = false;
-  return true;
 }
 
-// sair com alterações pendentes: modal dentro do portal; atualizar/fechar usa o aviso do navegador
-window.addEventListener("beforeunload", (e) => { if (pendente) { e.preventDefault(); e.returnValue = ""; } });
+// Se a rede ainda não confirmou o autosalvamento, evita perder alterações ao sair.
+const temRascunhoPendente = () => revisaoSalva < revisaoRascunho;
+window.addEventListener("beforeunload", (e) => {
+  if (temRascunhoPendente()) { e.preventDefault(); e.returnValue = ""; }
+});
 document.addEventListener("click", (e) => {
   const alvo = e.target.closest("a[href], #sair");
-  if (!pendente || !alvo) return;
+  if (!temRascunhoPendente() || !alvo) return;
   e.preventDefault(); e.stopPropagation();
-  confirmarSaida(() => alvo.click());
+  confirmarSaida(() => {
+    if (alvo.id === "sair") auth.sair();
+    else location.href = alvo.href;
+  });
 }, true);
 document.addEventListener("change", (e) => {
   const sel = e.target;
-  if (!pendente || !sel.closest(".conta-menu-celular")) return;
+  if (!temRascunhoPendente() || !sel.closest(".conta-menu-celular")) return;
   e.stopPropagation();
   const destino = sel.value;
   sel.value = "dir-alunos";
@@ -1572,20 +1717,22 @@ document.addEventListener("change", (e) => {
 function confirmarSaida(seguir) {
   const m = document.createElement("dialog");
   m.className = "modal";
-  m.innerHTML = `<h2>Sair sem salvar?</h2><p>Há alterações no cadastro de alunos que ainda não foram salvas.</p>
+  m.innerHTML = `<h2>Salvando alterações</h2><p>O cadastro é salvo automaticamente. Você pode aguardar a confirmação ou sair agora.</p>
     <div class="modal-acoes"><button class="botao-texto" data-r="ficar">Continuar editando</button>
-    <button class="botao-texto botao-perigo" data-r="descartar">Descartar</button>
-    <button class="botao botao-destaque" data-r="salvar">Salvar e sair</button></div>`;
+    <button class="botao-texto botao-perigo" data-r="sair">Sair sem aguardar</button>
+    <button class="botao botao-destaque" data-r="aguardar">Aguardar salvamento</button></div>`;
   document.body.append(m);
   m.showModal();
   m.addEventListener("close", () => m.remove());
-  m.addEventListener("click", async (e) => {
+  m.addEventListener("click", (e) => {
     const r = e.target.dataset.r;
     if (!r) return;
     m.close();
-    if (r === "descartar") pendente = false;
-    if (r === "salvar" && !(await salvarAlunos())) return;
-    if (r !== "ficar") seguir();
+    if (r === "sair") seguir();
+    if (r === "aguardar") {
+      navegacoesAguardandoSalvamento.push(seguir);
+      void salvarRascunhoAutomaticamente();
+    }
   });
 }
 
@@ -1597,7 +1744,7 @@ const minhasAbas = ABAS.filter((a) => a.tipos.includes(usuario.tipo));
 minhasAbas.sort((a, b) => (a.grupo === "Minha conta") - (b.grupo === "Minha conta"));
 const grupos = [...new Set(minhasAbas.map((a) => a.grupo))];
 const CARGOS = { visitante: "Visitante", aluno: "Aluno", professor: "Professor", direcao: "Direção" };
-const meuNumero = usuario.tipo === "aluno" && db.ler("alunos").find((a) => a.email === usuario.email)?.numero;
+const meuNumero = usuario.tipo === "aluno" && db.ler("alunos").find((a) => usuario.alunoId ? a.id === usuario.alunoId : a.email === usuario.email)?.numero;
 menuConta.dataset.tipo = usuario.tipo;
 
 menuConta.innerHTML = `

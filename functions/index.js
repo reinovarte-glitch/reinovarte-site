@@ -1,7 +1,7 @@
 const { initializeApp } = require("firebase-admin/app");
 const { getAuth } = require("firebase-admin/auth");
 const { getFirestore } = require("firebase-admin/firestore");
-const { logger } = require("firebase-functions");
+const logger = require("firebase-functions/logger");
 const { HttpsError, onCall } = require("firebase-functions/v2/https");
 
 initializeApp();
@@ -9,7 +9,7 @@ initializeApp();
 const auth = getAuth();
 const firestore = getFirestore();
 
-exports.alterarEmailAluno = onCall({ region: "us-central1" }, async (request) => {
+exports.alterarEmailAluno = onCall({ region: "us-central1", cors: true }, async (request) => {
   if (!request.auth) {
     throw new HttpsError("unauthenticated", "Entre como Direção para alterar o e-mail.");
   }

@@ -58,7 +58,11 @@ function nomesMaterias(ids = []) {
 
 function precoPlano(plano) {
   if (!plano?.valor) return "Valor a consultar";
-  return formatar.dinheiro(plano.valor) + (plano.unidade ? ` por ${plano.unidade}` : "");
+  const parcelas = Number(plano.parcelas);
+  const unidade = plano.unidade === "parcela" && Number.isInteger(parcelas) && parcelas > 0
+    ? ` por parcela · ${parcelas} ${parcelas === 1 ? "parcela" : "parcelas"}`
+    : plano.unidade ? ` por ${plano.unidade}` : "";
+  return formatar.dinheiro(plano.valor) + unidade;
 }
 
 const escapar = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -625,19 +629,21 @@ function editarMapa(inicial, avisoVendidos = false) {
 }
 
 
-/* ===== 6. GRADE SEMANAL (domingo a sábado) =====
+/* ===== 6. GRADE SEMANAL (segunda a sábado) =====
    Cada hora tem duas linhas (meia em meia hora). Aulas no mesmo horário ficam lado a lado.
    Com editavel: duplo clique cria/edita aula e dá para arrastar uma aula para outro dia/horário.
    opcoes: { editavel, aoCelula({dia, hora}), aoAula(aula), aoMover(aula, dia, hora) } */
 function gradeSemanal(aulas, { editavel = false, aoCelula, aoAula, aoMover } = {}) {
   const min = (t) => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
-  const inicio = Math.min(10, ...aulas.map((a) => Math.floor(min(a.inicio) / 60)));
-  const fim = Math.max(22, ...aulas.map((a) => Math.ceil(min(a.fim) / 60)));
+  const dias = [1, 2, 3, 4, 5, 6];
+  const aulasDaSemana = aulas.filter((a) => dias.includes(Number(a.dia)));
+  const inicio = Math.min(10, ...aulasDaSemana.map((a) => Math.floor(min(a.inicio) / 60)));
+  const fim = Math.max(23, ...aulasDaSemana.map((a) => Math.ceil(min(a.fim) / 60)));
 
   // divide a largura da coluna entre aulas que se sobrepõem no mesmo dia
   const layout = new Map();
-  for (let dia = 0; dia < 7; dia++) {
-    const doDia = aulas.filter((a) => a.dia === dia).sort((a, b) => min(a.inicio) - min(b.inicio));
+  dias.forEach((dia) => {
+    const doDia = aulasDaSemana.filter((a) => Number(a.dia) === dia).sort((a, b) => min(a.inicio) - min(b.inicio));
     let grupo = [], fimGrupo = 0, colunas = [];
     const fechar = () => grupo.forEach((a) => (layout.get(a.id).n = colunas.length));
     doDia.forEach((a) => {
@@ -649,20 +655,22 @@ function gradeSemanal(aulas, { editavel = false, aoCelula, aoAula, aoMover } = {
       grupo.push(a); fimGrupo = Math.max(fimGrupo, min(a.fim));
     });
     fechar();
-  }
+  });
 
   let celulas = "";
   for (let h = inicio; h < fim; h++) {
     const linha = 2 + (h - inicio) * 2;
     celulas += `<div class="gh-hora" style="grid-row:${linha} / span 2">${String(h).padStart(2, "0")}h</div>`;
-    for (let dia = 0; dia < 7; dia++) celulas += `<div class="gc" data-dia="${dia}" data-hora="${h}" style="grid-row:${linha} / span 2; grid-column:${dia + 2}"></div>`;
+    dias.forEach((dia, coluna) => {
+      celulas += `<div class="gc" data-dia="${dia}" data-hora="${h}" style="grid-row:${linha} / span 2; grid-column:${coluna + 2}"></div>`;
+    });
   }
-  const blocos = aulas.map((a) => {
+  const blocos = aulasDaSemana.map((a) => {
     const { col, n } = layout.get(a.id);
     const r0 = 2 + Math.round((min(a.inicio) - inicio * 60) / 30), r1 = 2 + Math.ceil((min(a.fim) - inicio * 60) / 30);
     const nomeAula = a.materiaId ? nomeDe("materia", a.materiaId) : nomeDe("curso", a.cursoId);
     return `<div class="aula" data-id="${a.id}" title="${escapar(nomeAula)}, ${a.inicio}–${a.fim}" ${editavel ? 'draggable="true"' : ""}
-      style="grid-column:${a.dia + 2}; grid-row:${r0} / ${r1}; width:calc(100% / ${n}); margin-left:calc(100% / ${n} * ${col}); --matiz:${(a.cursoId * 67) % 360}">
+      style="grid-column:${dias.indexOf(Number(a.dia)) + 2}; grid-row:${r0} / ${r1}; width:calc(100% / ${n}); margin-left:calc(100% / ${n} * ${col}); --matiz:${(a.cursoId * 67) % 360}">
       <strong>${a.materiaId ? nomeDe("materia", a.materiaId) : nomeDe("curso", a.cursoId)}</strong>
       <span>${a.inicio}–${a.fim}${a.sala ? ` · ${escapar(a.sala)}` : ""}</span>
     </div>`;
@@ -671,7 +679,7 @@ function gradeSemanal(aulas, { editavel = false, aoCelula, aoAula, aoMover } = {
   const caixa = document.createElement("div");
   caixa.className = "grade-rolagem" + (editavel ? " grade-editavel" : "");
   caixa.innerHTML = `<div class="grade-semanal" style="--horas:${(fim - inicio) * 2}">
-    <div class="gh"></div>${DIAS.map((d) => `<div class="gh">${d}</div>`).join("")}${celulas}${blocos}</div>`;
+    <div class="gh"></div>${dias.map((d) => `<div class="gh">${DIAS[d]}</div>`).join("")}${celulas}${blocos}</div>`;
   if (!editavel) return caixa;
 
   const limpar = () => { caixa.classList.remove("arrastando-algo"); caixa.querySelectorAll(".alvo, .arrastando").forEach((x) => x.classList.remove("alvo", "arrastando")); };
@@ -698,7 +706,7 @@ function gradeSemanal(aulas, { editavel = false, aoCelula, aoAula, aoMover } = {
   caixa.addEventListener("dragend", limpar);
   caixa.addEventListener("drop", (e) => {
     e.preventDefault();
-    const aula = aulas.find((a) => a.id === Number(e.dataTransfer.getData("text/plain")));
+    const aula = aulasDaSemana.find((a) => a.id === Number(e.dataTransfer.getData("text/plain")));
     const cel = e.target.closest(".gc");
     limpar();
     if (aula && cel) aoMover?.(aula, Number(cel.dataset.dia), Number(cel.dataset.hora));
@@ -708,15 +716,16 @@ function gradeSemanal(aulas, { editavel = false, aoCelula, aoAula, aoMover } = {
 
 
 /* ===== 7. TABELA GENÉRICA =====
-   Cada campo é [chave, rótulo, tipo, fixo?]. Tipos:
-   "text" | "textarea" | "number" | "date" | "time" | "curso" | "docente" | "materia" | ...
+   Cada campo é [chave, rótulo, tipo, fixo?, renderizador?, dica?]. Tipos:
+   "text" | "textarea" | "number" | "integer" | "date" | "time" | "curso" | "docente" | "materia" | ...
    ["A", "B"] ou [[valor, texto], ...] para listas | "foto:16/9" para foto com recorte
    "materias" mostra a lista de matérias. fixo = só leitura mesmo em tabela editável.
    Opções: chave, campos, filtro, editavel, excluir, novo(), cartoes, acoes, textoVazio, ordenar,
    aoExcluir(item) (devolva false para impedir), buscaDe(item) (texto usado na busca),
    novo() pode devolver null para cancelar a criação */
-function celula(item, [chave, , tipo, fixo, extra], editavel) {
+function celula(item, [chave, , tipo, fixo, extra, dica], editavel) {
   const valor = item[chave] ?? "";
+  const atributoDica = dica ? ` title="${escapar(dica)}"` : "";
   if (extra) return extra(item); // coluna calculada
   if (tipo === "materias") return escapar(nomesMaterias(valor));
   if (tipo === "mapa") {
@@ -740,12 +749,13 @@ function celula(item, [chave, , tipo, fixo, extra], editavel) {
     const opcoes = Array.isArray(tipo)
       ? tipo.map((o) => (Array.isArray(o) ? o : [o, o]))
       : [...(tipo === "curso" ? [[0, "Geral"]] : []), ...(tipo === "docente" ? [[0, "— nenhum —"]] : []), ...db.ler(REFERENCIAS[tipo]).map((x) => [x.id, rotulo(x)])];
-    return `<select data-campo="${chave}">${opcoes.map(([v, t]) =>
+    return `<select${atributoDica} data-campo="${chave}">${opcoes.map(([v, t]) =>
       `<option value="${escapar(v)}" ${String(v) === String(valor) ? "selected" : ""}>${escapar(t)}</option>`).join("")}</select>`;
   }
-  if (tipo === "caixa") return `<input type="checkbox" data-campo="${chave}" ${valor === "Sim" ? "checked" : ""}>`; // guarda "Sim"/"Não"
-  if (tipo === "textarea") return `<textarea data-campo="${chave}" rows="3">${escapar(valor)}</textarea>`;
-  return `<input type="${tipo === "dinheiro" ? "number" : tipo}" data-campo="${chave}" value="${escapar(valor)}" ${["number", "dinheiro"].includes(tipo) ? 'step="any"' : ""}>`;
+  if (tipo === "caixa") return `<input type="checkbox"${atributoDica} data-campo="${chave}" ${valor === "Sim" ? "checked" : ""}>`; // guarda "Sim"/"Não"
+  if (tipo === "textarea") return `<textarea${atributoDica} data-campo="${chave}" rows="3">${escapar(valor)}</textarea>`;
+  if (tipo === "integer") return `<input type="number" min="1" step="1"${atributoDica} data-campo="${chave}" value="${escapar(valor)}">`;
+  return `<input type="${tipo === "dinheiro" ? "number" : tipo}"${atributoDica} data-campo="${chave}" value="${escapar(valor)}" ${["number", "dinheiro"].includes(tipo) ? 'step="any"' : ""}>`;
 }
 
 function tabela({ chave, campos, filtro = () => true, editavel = false, excluir = false, novo = null,
@@ -767,17 +777,17 @@ function tabela({ chave, campos, filtro = () => true, editavel = false, excluir 
     if (cartoes) {
       caixa.innerHTML = `<div class="cartoes">${itens.map((item) => `
         <div class="cartao" data-id="${item.id}" data-busca="${escapar((buscaDe ? buscaDe(item) : item.nome || item.titulo || "").toLowerCase())}">
-          ${campos.map((c) => `<label><span>${c[1]}</span>${celula(item, c, editavel)}</label>`).join("")}
+          ${campos.map((c) => `<label><span${c[5] ? ` title="${escapar(c[5])}"` : ""}>${c[1]}</span>${celula(item, c, editavel)}</label>`).join("")}
           ${botoesAcao(item) ? `<div class="cartao-acoes">${botoesAcao(item)}</div>` : ""}
         </div>`).join("") || `<p class="vazio">${textoVazio}</p>`}</div>${botaoNovo}`;
     } else {
       const temAcoes = excluir || acoes.length;
       caixa.innerHTML = `
         <div class="tabela-rolagem"><table class="tabela">
-          <thead><tr>${campos.map((c) => `<th>${c[1]}</th>`).join("")}${temAcoes ? "<th></th>" : ""}</tr></thead>
+          <thead><tr>${campos.map((c) => `<th${c[5] ? ` title="${escapar(c[5])}"` : ""}>${c[1]}</th>`).join("")}${temAcoes ? "<th></th>" : ""}</tr></thead>
           <tbody>${itens.map((item) => `
             <tr data-id="${item.id}" data-busca="${escapar((buscaDe ? buscaDe(item) : item.nome || item.titulo || "").toLowerCase())}">
-              ${campos.map((c) => `<td data-rotulo="${c[1]}">${celula(item, c, editavel)}</td>`).join("")}
+              ${campos.map((c) => `<td data-rotulo="${c[1]}"${c[5] ? ` title="${escapar(c[5])}"` : ""}>${celula(item, c, editavel)}</td>`).join("")}
               ${temAcoes ? `<td class="td-acoes"><div class="acoes">${botoesAcao(item)}</div></td>` : ""}
             </tr>`).join("") || `<tr><td colspan="${campos.length + 1}" class="vazio">${textoVazio}</td></tr>`}
           </tbody>
@@ -795,12 +805,24 @@ function tabela({ chave, campos, filtro = () => true, editavel = false, excluir 
     const lista = db.ler(chave);
     const item = lista.find((x) => x.id === idDe(e.target));
     const v = e.target.value;
+    if (chave === "planos" && campo === "parcelas") {
+      const quantidade = Number(v);
+      if (!Number.isInteger(quantidade) || quantidade < 1) {
+        alert("Informe um número inteiro de parcelas maior que zero.");
+        e.target.value = item.parcelas ?? "";
+        return;
+      }
+    }
     if (e.target.type === "checkbox") item[campo] = e.target.checked ? "Sim" : "Não";
     else item[campo] = e.target.type === "number" || (e.target.tagName === "SELECT" && v !== "" && !isNaN(v)) ? Number(v) : v;
     db.salvar(chave, lista);
     // mantém o texto da busca em dia com o que acabou de ser editado
     const linha = e.target.closest("[data-busca]");
     if (linha) linha.dataset.busca = (buscaDe ? buscaDe(item) : item.nome || item.titulo || "").toLowerCase();
+    if (chave === "cursos" && campo === "nome") {
+      const titulo = caixa.closest(".curso-admin-card")?.querySelector("summary");
+      if (titulo) titulo.textContent = String(v);
+    }
     if (e.target.tagName === "SELECT") window.recarregar?.(); // o item pode ter mudado de grupo
   });
 

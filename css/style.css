@@ -1590,7 +1590,7 @@ h2 {
   display: grid;
   min-width: 760px;
   font-size: .85rem;
-  grid-template-columns: 52px repeat(7, minmax(0, 1fr));
+  grid-template-columns: 52px repeat(6, minmax(0, 1fr));
   grid-template-rows: auto repeat(var(--horas), 22px);
 }
 
@@ -2826,19 +2826,176 @@ h2 {
   box-shadow: none;
 }
 
-.conta-conteudo .colapsavel[data-chave^="curso-"] {
+.conta-conteudo .curso-admin-card {
   border: 1px solid var(--borda);
-  box-shadow: 0 4px 16px rgba(20, 19, 123, .05);
+  box-shadow: 0 4px 16px rgba(20, 19, 123, .06);
 }
 
-.conta-conteudo .colapsavel[data-chave^="curso-"]>summary {
-  min-height: 3.5rem;
-}
-
-.conta-conteudo .colapsavel[data-chave^="curso-"] .titulo-bloco {
-  margin-top: 1.5rem;
-  border-color: var(--borda);
+.conta-conteudo .curso-admin-card>summary {
+  min-height: 4rem;
+  padding: 1rem 1.25rem;
+  font-size: 1.2rem;
   color: var(--texto);
+}
+
+.curso-admin-card .colapsavel-corpo {
+  gap: 1rem;
+}
+
+.curso-editor-grade {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 1rem;
+}
+
+.curso-editor-coluna {
+  display: flex;
+  flex-direction: column;
+  gap: .85rem;
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--borda);
+  border-radius: 10px;
+  background: var(--fundo-suave);
+}
+
+.curso-editor-coluna>h3 {
+  margin: 0;
+  padding-bottom: .65rem;
+  border-bottom: 2px solid var(--borda);
+  color: var(--texto);
+}
+
+.curso-editor-coluna>.dica {
+  margin: -.25rem 0 0;
+  font-size: .88rem;
+}
+
+.curso-editor-coluna .cartoes,
+.curso-editor-coluna .tabela-caixa .cartoes {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.curso-editor-coluna .cartao {
+  grid-template-columns: minmax(0, 1fr);
+  padding: .8rem;
+}
+
+.curso-editor-coluna input:disabled {
+  color: var(--texto-suave);
+  background: var(--fundo-suave);
+  cursor: not-allowed;
+}
+
+.curso-editor-coluna .tabela-caixa>.botao {
+  align-self: stretch;
+  justify-content: center;
+}
+
+.curso-editor-coluna:last-child .tabela {
+  font-size: .85rem;
+}
+
+.curso-editor-coluna:last-child .tabela th,
+.curso-editor-coluna:last-child .tabela td {
+  padding: .45rem .35rem;
+}
+
+.curso-editor-coluna:last-child .tabela td:nth-child(2) {
+  text-align: center;
+}
+
+.curso-editor-coluna:last-child .tabela td:nth-child(2) input {
+  display: block;
+  margin: auto;
+}
+
+.curso-editor-coluna:last-child .tabela input:not([type="checkbox"]) {
+  min-width: 0;
+  padding: .3rem;
+}
+
+.curso-editor-coluna:first-child .cartao {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.curso-editor-coluna:first-child .cartao>label:nth-child(-n+4),
+.curso-editor-coluna:first-child .cartao>label:nth-child(7) {
+  grid-column: 1 / -1;
+}
+
+.curso-editor-coluna:first-child .cartao>label:nth-child(7) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  padding: .65rem .75rem;
+  border-radius: 8px;
+  background: var(--fundo-suave);
+}
+
+.curso-editor-coluna:first-child .cartao>label:first-child input {
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.curso-editor-coluna:first-child .cartao>label:nth-child(2) textarea {
+  min-height: 9rem;
+  resize: vertical;
+}
+
+.curso-editor-rodape {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: .75rem;
+  border-top: 1px solid var(--borda);
+}
+
+@media (max-width: 850px) {
+  .curso-editor-grade {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .curso-editor-coluna:last-child .tabela-rolagem {
+    overflow-x: auto;
+    background: var(--branco);
+    box-shadow: 0 1px 4px rgba(179, 95, 0, .08);
+  }
+
+  .curso-editor-coluna:last-child .tabela {
+    display: table;
+    min-width: 320px;
+  }
+
+  .curso-editor-coluna:last-child .tabela thead {
+    display: table-header-group;
+  }
+
+  .curso-editor-coluna:last-child .tabela tbody {
+    display: table-row-group;
+  }
+
+  .curso-editor-coluna:last-child .tabela tr {
+    display: table-row;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .curso-editor-coluna:last-child .tabela th,
+  .curso-editor-coluna:last-child .tabela td {
+    display: table-cell;
+    width: auto;
+  }
+
+  .curso-editor-coluna:last-child .tabela td[data-rotulo]::before {
+    display: none;
+  }
 }
 
 @media (max-width: 560px) {

@@ -28,8 +28,9 @@ Settings → Pages → branch `main`, pasta `/ (root)`.
 2. Authentication → ativar **E-mail/senha**. Firestore Database → criar.
 3. Firestore → Regras → colar `firestore.rules` → Publicar.
 4. Criar sua conta pelo site; no console, em `usuarios/<uid>`, mudar `tipo` para `direcao`.
-5. Para cadastrar um docente, a Direção abre **Docentes**, preenche o e-mail de acesso e salva. O site cria o convite; o docente cria a própria conta com esse e-mail, confirma o endereço e recarrega a página para acessar o portal. Para vincular alunos já cadastrados, em `usuarios/<uid>` definir `tipo: "aluno"` e `alunoId` (número). Recarregar após mudanças de turma ou matrícula.
-6. Apagar as coleções antigas `dados` e `vinculos`.
+5. Para cadastrar um docente, a Direção abre **Docentes**, preenche o e-mail de acesso e salva. O site cria o convite; o docente cria a própria conta com esse e-mail, confirma o endereço e recarrega a página para acessar o portal. O cadastro de alunos salva as alterações automaticamente. Para vincular alunos já cadastrados, em `usuarios/<uid>` definir `tipo: "aluno"` e `alunoId` (número). Recarregar após mudanças de turma ou matrícula.
+6. Para permitir que a Direção altere o e-mail de acesso de um aluno já vinculado, instale o Firebase CLI (`npm install -g firebase-tools`), entre (`firebase login`), instale as dependências (`npm --prefix functions install`) e publique a função segura (`firebase deploy --only functions:alterarEmailAluno --project reinovarte`). A implantação de Cloud Functions exige o plano Blaze.
+7. Apagar as coleções antigas `dados` e `vinculos`.
 
 **Pendências antes de dados reais:** testar as regras; aviso de privacidade e autorização dos responsáveis (LGPD); servidor para InfinitePay, convites, matrícula online e compra de ingressos.
 
