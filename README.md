@@ -26,7 +26,7 @@ Settings → Pages → branch `main`, pasta `/ (root)`.
 ## Firebase
 1. console.firebase.google.com → criar projeto → adicionar app Web → colar o `firebaseConfig` em `js/firebase.js`.
 2. Authentication → ativar **E-mail/senha**. Firestore Database → criar.
-3. Firestore → Regras → colar `firestore.rules` → Publicar.
+3. Firestore → Regras → colar `firestore.rules` → Publicar. As regras permitem ao aluno cancelar somente a própria matrícula ativa.
 4. Criar sua conta pelo site; no console, em `usuarios/<uid>`, mudar `tipo` para `direcao`.
 5. Para cadastrar um docente, a Direção abre **Docentes**, preenche o e-mail de acesso e salva. O site cria o convite; o docente cria a própria conta com esse e-mail, confirma o endereço e recarrega a página para acessar o portal. O cadastro de alunos salva as alterações automaticamente, permite ordenar por matrícula ou nome e formata CPF e telefone durante a edição. Para vincular alunos já cadastrados, em `usuarios/<uid>` definir `tipo: "aluno"` e `alunoId` (número). Recarregar após mudanças de turma ou matrícula.
 6. Para permitir que a Direção altere o e-mail de acesso de um aluno já vinculado, instale o Firebase CLI (`npm install -g firebase-tools`), entre (`firebase login`), instale as dependências (`npm --prefix functions install`) e publique a função segura (`firebase deploy --only functions:alterarEmailAluno --project reinovarte`). A implantação de Cloud Functions exige o plano Blaze.

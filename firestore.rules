@@ -86,9 +86,15 @@ service cloud.firestore {
         && mudou(['uid','email','vinculado']) && request.resource.data.uid == request.auth.uid
         && request.resource.data.email == request.auth.token.email;
     }
-    // nome e contatos escolhidos, visíveis só para a mesma turma
+    // Nome e contatos escolhidos, visíveis só para a mesma turma.
+    // A presença do próprio aluno no mural prova o vínculo se o perfil estiver desatualizado.
     match /turmas/{turma}/colegas/{id} {
-      allow read: if (aluno() || prof()) && turma in eu().turmas;
+      allow read: if (aluno() || prof()) && (
+        turma in eu().get('turmas', [])
+        || (aluno() && exists(
+          /databases/$(database)/documents/turmas/$(turma)/colegas/$(string(eu().alunoId))
+        ))
+      );
       allow update: if aluno() && id == string(eu().alunoId) && mudou(['contato','nomeExibicao']);
     }
     match /matriculas/{id} {
@@ -98,6 +104,12 @@ service cloud.firestore {
       allow update: if prof() && (resource.data.turmaId in eu().turmasNum
           || resource.data.get('docentesIds', []).hasAny([eu().docenteId]))
         && mudou(['boletim','nota','faltas']);
+      allow update: if aluno()
+        && resource.data.alunoId == eu().alunoId
+        && resource.data.status == 'Ativa'
+        && request.resource.data.status == 'Cancelada'
+        && request.resource.data.canceladaEm is string
+        && mudou(['status','canceladaEm']);
     }
     // somente leitura: "Pago" nunca vem do navegador do aluno
     match /pagamentos/{id} { allow read: if aluno() && resource.data.alunoId == eu().alunoId && resource.data.status in ['Pendente','Pago']; }

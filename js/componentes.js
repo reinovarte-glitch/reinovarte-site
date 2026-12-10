@@ -76,6 +76,54 @@ function precoPlano(plano) {
 
 const escapar = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
+function formatarCpf(valor) {
+  const digitos = String(valor || "").replace(/\D/g, "").slice(0, 11);
+  return digitos.slice(0, 3)
+    + (digitos.length > 3 ? `.${digitos.slice(3, 6)}` : "")
+    + (digitos.length > 6 ? `.${digitos.slice(6, 9)}` : "")
+    + (digitos.length > 9 ? `-${digitos.slice(9)}` : "");
+}
+
+function formatarTelefone(valor) {
+  let digitos = String(valor || "").replace(/\D/g, "");
+  if ((digitos.length === 12 || digitos.length === 13) && digitos.startsWith("55")) digitos = digitos.slice(2);
+  digitos = digitos.slice(0, 11);
+  if (digitos.length < 2) return digitos ? `(${digitos}` : "";
+  const ddd = digitos.slice(0, 2), numero = digitos.slice(2);
+  if (digitos.length === 2) return `(${ddd})`;
+  if (digitos.length <= 6) return `(${ddd})${numero}`;
+  if (digitos.length <= 10) return `(${ddd})${digitos.slice(2, 6)}-${digitos.slice(6)}`;
+  return `(${ddd})${digitos.slice(2, 7)}-${digitos.slice(7)}`;
+}
+
+function mascararEntrada(input, preservarCursor = true) {
+  const campo = input.dataset.mascara || input.dataset.campo;
+  if (!["cpf", "telefone"].includes(campo)) return;
+  const valor = input.value, posicao = input.selectionStart ?? valor.length;
+  const digitosAntes = valor.slice(0, posicao).replace(/\D/g, "").length;
+  const formatado = campo === "cpf" ? formatarCpf(valor) : formatarTelefone(valor);
+  input.value = formatado;
+  if (!preservarCursor) return;
+  let cursor = 0, encontrados = 0;
+  while (cursor < formatado.length && encontrados < digitosAntes) {
+    if (/\d/.test(formatado[cursor])) encontrados++;
+    cursor++;
+  }
+  if (!digitosAntes && campo === "telefone" && formatado.startsWith("(")) cursor = 1;
+  if (digitosAntes >= valor.replace(/\D/g, "").length) cursor = formatado.length;
+  input.setSelectionRange(cursor, cursor);
+}
+
+function aplicarMascaras(raiz = document) {
+  raiz.querySelectorAll("input[data-mascara], input[data-campo='cpf'], input[data-campo='telefone']")
+    .forEach((input) => mascararEntrada(input, false));
+}
+
+document.addEventListener("input", (e) => {
+  if (e.target instanceof HTMLInputElement) mascararEntrada(e.target);
+});
+aplicarMascaras();
+
 
 /* ===== 2. MODAL ===== */
 function abrirModal(html) {
@@ -804,6 +852,7 @@ function tabela({ chave, campos, filtro = () => true, editavel = false, excluir 
           </tbody>
         </table></div>${botaoNovo}`;
     }
+    aplicarMascaras(caixa);
     aoDesenhar?.(caixa);
     window.aposDesenhar?.();
   }

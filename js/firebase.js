@@ -98,6 +98,7 @@ async function conectar(carregar) {
   const col = (c) => banco.collection(c);
   const guardar = (c, lista) => localStorage.setItem("reinovarte:" + c, JSON.stringify(lista.sort((x, y) => x.id - y.id)));
   const turmas = atual?.turmas || [];
+  let turmasAluno = turmas.map(String);
 
   async function consultar(c) {
     // conta sem o número do cadastro (ou digitado como texto): não consulta, em vez de quebrar a página
@@ -134,10 +135,18 @@ async function conectar(carregar) {
   // colegas: só nome e contatos. As matrículas deles são marcadores locais (id negativo), nunca gravados
   if (tipo === "aluno" || tipo === "professor") {
     const alunos = db.ler("alunos"), matriculas = db.ler("matriculas");
-    for (const t of turmas) {
+    // Matrículas ativas também recuperam turmas de perfis antigos sem a lista `turmas`.
+    if (tipo === "aluno") turmasAluno = [...new Set([...turmasAluno, ...matriculas
+        .filter((m) => m.status === "Ativa" && Number(m.turmaId))
+        .map((m) => String(Number(m.turmaId)))])];
+    const turmasColegas = tipo === "aluno" ? turmasAluno : turmas.map(String);
+    for (const t of turmasColegas) {
       for (const c of await docs(col(`turmas/${t}/colegas`)).catch((e) => { console.error("Colegas:", t, e.code); return []; })) {
         if (!alunos.some((a) => a.id === c.id)) alunos.push({ id: c.id, nome: c.nome, nomeExibicao: c.nomeExibicao, contato: c.contato });
-        if (tipo === "aluno" && c.id !== atual.alunoId) matriculas.push({ id: -(c.id * 100000 + Number(t)), alunoId: c.id, turmaId: Number(t), cursoId: c.cursoId, status: "Ativa" });
+        if (tipo === "aluno" && Number(c.id) !== Number(atual.alunoId)
+          && !matriculas.some((m) => m.status === "Ativa" && Number(m.alunoId) === Number(c.id) && Number(m.turmaId) === Number(t))) {
+          matriculas.push({ id: -(c.id * 100000 + Number(t)), alunoId: c.id, turmaId: Number(t), cursoId: c.cursoId, status: "Ativa" });
+        }
       }
     }
     guardar("alunos", alunos); guardar("matriculas", matriculas);
@@ -216,7 +225,7 @@ async function conectar(carregar) {
         }
         ops.push([col(chave).doc(String(x.id)), dados]);
         if (tipo === "aluno" && chave === "alunos" && x.id === atual.alunoId) {
-          turmas.forEach((t) => banco.doc(`turmas/${t}/colegas/${x.id}`).update({
+          turmasAluno.forEach((t) => banco.doc(`turmas/${t}/colegas/${x.id}`).update({
             nomeExibicao: x.nomeExibicao || "", contato: x.contato || {},
           }).catch(erroAoSalvar));
         }
@@ -230,6 +239,16 @@ async function conectar(carregar) {
       feito.then(sincronizar).catch(erroAoSalvar);
     }
     return feito;
+  };
+  db.cancelarMatricula = async (id, canceladaEm) => {
+    const lista = db.ler("matriculas");
+    const matricula = lista.find((x) => Number(x.id) === Number(id));
+    if (!matricula || Number(matricula.alunoId) !== Number(atual.alunoId) || matricula.status !== "Ativa") {
+      throw new Error("A matrícula não está ativa ou não pertence a esta conta.");
+    }
+    await col("matriculas").doc(String(matricula.id)).update({ status: "Cancelada", canceladaEm });
+    Object.assign(matricula, { status: "Cancelada", canceladaEm });
+    salvarLocal("matriculas", lista);
   };
   db.restaurar = () => alert("Com o Firebase, apague os registros direto no console do Firestore.");
   const CODIGO = "reinovarte:codigo";

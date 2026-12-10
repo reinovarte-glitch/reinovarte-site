@@ -606,14 +606,25 @@ function fimDoCurso(m, semanas) {
   return n === 1 ? new Date(ano, 5, 30) : new Date(ano, 11, 31);
 }
 
-// Não apaga nada: só muda a situação, depois de duas confirmações
-function cancelarMatricula(id) {
+// Mantém o histórico e marca a matrícula como cancelada.
+async function cancelarMatricula(id) {
   const lista = db.ler("matriculas"), m = lista.find((x) => x.id === id);
-  if (!confirm(`Cancelar a mensalidade de ${nomeDe("curso", m.cursoId)}?`)) return;
+  if (!m) return alert("Não foi possível localizar esta matrícula.");
+  if (!confirm(`Cancelar a matrícula em ${nomeDe("curso", m.cursoId)}?`)) return;
   if (!confirm("Tem certeza? Você deixa de participar da turma. Notas e histórico ficam guardados, e para voltar é preciso falar com a direção.")) return;
-  Object.assign(m, { status: "Cancelada", canceladaEm: hoje });
-  db.salvar("matriculas", lista);
-  abrirAbaDoEndereco();
+  try {
+    if (typeof db.cancelarMatricula === "function") await db.cancelarMatricula(id, hoje);
+    else {
+      Object.assign(m, { status: "Cancelada", canceladaEm: hoje });
+      await db.salvar("matriculas", lista);
+    }
+    abrirAbaDoEndereco();
+  } catch (e) {
+    console.error("Cancelar matrícula:", e);
+    alert(e.code === "permission-denied"
+      ? "O Firebase bloqueou o cancelamento. A Direção precisa publicar as regras atualizadas."
+      : "Não foi possível cancelar a matrícula. Tente novamente ou fale com a Direção.");
+  }
 }
 
 // Contatos que o próprio aluno escolhe mostrar aos colegas (links montados aqui, nunca livres)
@@ -632,7 +643,8 @@ function formContato() {
   caixa.innerHTML = `<h2>Como seus colegas veem você</h2><p>Seu nome de exibição e os contatos preenchidos ficam visíveis aos colegas da turma. Tudo é opcional e salva automaticamente ao sair do campo; deixe em branco para usar seu nome cadastrado e ocultar um contato.</p>
     <label>Nome de exibição <input type="text" data-nome-exibicao maxlength="40" placeholder="${escapar(eu.nome)}" value="${escapar(eu.nomeExibicao || "")}"></label>
     ${[["instagram", "Instagram", "@seuusuario"], ["whatsapp", "WhatsApp", "(11) 90000-0000"], ["link", "Outro link", "https://"]].map(([k, r, ex]) =>
-      `<label>${r} <input type="text" data-contato="${k}" placeholder="${ex}" value="${escapar(eu.contato?.[k] || "")}"></label>`).join("")}`;
+      `<label>${r} <input type="text" data-contato="${k}"${k === "whatsapp" ? ' data-mascara="telefone" inputmode="tel"' : ""} placeholder="${ex}" value="${escapar(eu.contato?.[k] || "")}"></label>`).join("")}`;
+  aplicarMascaras(caixa);
   caixa.addEventListener("change", (e) => {
     if (!e.target.matches("[data-contato], [data-nome-exibicao]")) return;
     const lista = db.ler("alunos"), a = lista.find((x) => x.id === eu.id);
@@ -750,7 +762,7 @@ const ABAS = [
             </div>
             ${ativa ? `<h3>Matérias de ${nomeSemestre(sem)}</h3><ul class="lista-materias">${listaMaterias}</ul>` : `<p><strong>Matrícula ${escapar(m.status.toLowerCase())}.</strong> Seu histórico continua guardado.</p>`}
           </article>`;
-        if (ativa) el.firstElementChild.append(botao("Cancelar mensalidade", () => cancelarMatricula(m.id), "botao-texto"));
+        if (ativa) el.firstElementChild.append(botao("Cancelar matrícula", () => cancelarMatricula(m.id), "botao-texto"));
         return el;
       });
       aba("Meus cursos", cards.length ? cards : semMatricula());
@@ -758,9 +770,11 @@ const ABAS = [
 
   { id: "colegas", grupo: "Portal do Aluno", titulo: "Minha turma", tipos: ["aluno"], abrir() {
       const alunos = db.ler("alunos"), matriculas = db.ler("matriculas");
-      const turmas = minhasMatriculas().filter((m) => m.turmaId).map((m) => `<section class="cartao-turma">
+      const turmas = [...new Map(minhasMatriculas().filter((m) => Number(m.turmaId))
+        .map((m) => [Number(m.turmaId), m])).values()].map((m) => `<section class="cartao-turma">
         <h2>${escapar(nomeDe("curso", m.cursoId))} <span>${escapar(nomeDe("turma", m.turmaId))}</span></h2>
-        <ul class="lista-colegas">${matriculas.filter((x) => x.turmaId === m.turmaId && x.status === "Ativa").sort(porNomeAluno).map((x) => {
+        <ul class="lista-colegas">${[...new Map(matriculas.filter((x) => Number(x.turmaId) === Number(m.turmaId) && x.status === "Ativa")
+          .map((x) => [Number(x.alunoId), x])).values()].sort(porNomeAluno).map((x) => {
           const colega = alunos.find((a) => a.id === x.alunoId);
           return `<li><strong data-nome-aluno="${x.alunoId}">${escapar(nomeExibicaoAluno(x.alunoId))}</strong>
             <span class="colega-contatos">${linksContato(colega?.contato) || "<span class='sem-contato'>Sem contato compartilhado</span>"}</span></li>`;
@@ -1116,48 +1130,8 @@ const ABAS = [
           : String(a.nome || "").localeCompare(String(b.nome || ""), "pt-BR", { sensitivity: "base" });
         return crescente ? comparar : -comparar;
       };
-      const formatarCpf = (valor) => {
-        const digitos = String(valor || "").replace(/\D/g, "").slice(0, 11);
-        return digitos.slice(0, 3)
-          + (digitos.length > 3 ? `.${digitos.slice(3, 6)}` : "")
-          + (digitos.length > 6 ? `.${digitos.slice(6, 9)}` : "")
-          + (digitos.length > 9 ? `-${digitos.slice(9)}` : "");
-      };
-      const formatarTelefone = (valor) => {
-        let digitos = String(valor || "").replace(/\D/g, "");
-        if ((digitos.length === 12 || digitos.length === 13) && digitos.startsWith("55")) digitos = digitos.slice(2);
-        digitos = digitos.slice(0, 11);
-        if (digitos.length < 2) return digitos ? `(${digitos}` : "";
-        const ddd = digitos.slice(0, 2), numero = digitos.slice(2);
-        if (digitos.length === 2) return `(${ddd})`;
-        if (digitos.length <= 6) return `(${ddd})${numero}`;
-        if (digitos.length <= 10) return `(${ddd})${digitos.slice(2, 6)}-${digitos.slice(6)}`;
-        return `(${ddd})${digitos.slice(2, 7)}-${digitos.slice(7)}`;
-      };
-      const mascararCampo = (campo) => (input, preservarCursor) => {
-        const valor = input.value, posicao = input.selectionStart ?? valor.length;
-        const digitosAntes = valor.slice(0, posicao).replace(/\D/g, "").length;
-        const formatado = campo === "cpf" ? formatarCpf(valor) : formatarTelefone(valor);
-        input.value = formatado;
-        if (preservarCursor) {
-          let cursor = 0, encontrados = 0;
-          while (cursor < formatado.length && encontrados < digitosAntes) {
-            if (/\d/.test(formatado[cursor])) encontrados++;
-            cursor++;
-          }
-          if (!digitosAntes && campo === "telefone" && formatado.startsWith("(")) cursor = 1;
-          if (digitosAntes >= valor.replace(/\D/g, "").length) cursor = formatado.length;
-          input.setSelectionRange(cursor, cursor);
-        }
-      };
-      const aplicarMascaras = (caixa) => {
-        caixa.querySelectorAll('[data-campo="cpf"], [data-campo="telefone"]').forEach((input) => {
-          mascararCampo(input.dataset.campo)(input, false);
-        });
-      };
       carregarRascunho();
       const cadastro = tabela({ chave: "rascunho", editavel: true, excluir: true, ordenar: compararAlunos,
-        aoDesenhar: aplicarMascaras,
         campos: [["numero", "Matrícula", "text"], ["nome", "Nome", "text"], ["cpf", "CPF", "text"], ["email", "E-mail de acesso", "email"], ["telefone", "Telefone", "text"]],
         novo: () => ({ nome: "Novo aluno", email: "", telefone: "" }),
         aoExcluir(aluno) {
@@ -1165,10 +1139,6 @@ const ABAS = [
           if (vinculado) alert(`${aluno.nome} tem matrícula ou cobrança. Remova esses vínculos antes de apagar o cadastro.`);
           return !vinculado;
         } });
-      cadastro.addEventListener("input", (e) => {
-        const input = e.target.closest('[data-campo="cpf"], [data-campo="telefone"]');
-        if (input) mascararCampo(input.dataset.campo)(input, true);
-      });
       aba("Cadastro de alunos",
         statusSalvamento, barra, cadastro);
       conteudo.append(botao("Apagar todos os alunos", () => {
