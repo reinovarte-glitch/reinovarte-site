@@ -370,6 +370,8 @@ h2 {
   /* topo diagonal, mais alto na direita */
   --corte: clamp(30px, 5vw, 30px);
   position: relative;
+  width: 100%;
+  min-width: 0;
   margin-top: calc(-1 * var(--corte));
   padding-top: calc(4rem + var(--corte));
   padding-bottom: calc(4rem + var(--corte));
@@ -415,6 +417,8 @@ h2 {
 
 .carrossel {
   position: relative;
+  width: 100%;
+  min-width: 0;
   max-width: 1200px;
   margin: 0 auto;
 }
@@ -425,6 +429,8 @@ h2 {
 
 .carrossel-trilho {
   display: flex;
+  width: 100%;
+  min-width: 0;
   gap: 1rem;
   justify-content: center;
   /* card ativo sempre no meio; os das pontas são cortados */

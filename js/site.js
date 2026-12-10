@@ -37,6 +37,33 @@ if (trilho) {
   const docentes = ordenarDocentes(db.ler("docentes")).filter((d) => d.oculto !== "Sim");
   let atual = 0;
 
+  const cartaoDocente = (d, ativo = false) => `
+    <div class="docente-card${ativo ? " ativo" : ""}">
+      <img src="${escapar(d.foto)}" alt="Foto de ${escapar(d.nome)}">
+      <h3>${escapar(d.nome)}</h3>
+      <p>${escapar(d.area)}</p>
+      ${d.rede ? `<a href="${escapar(d.rede)}" target="_blank" rel="noopener">Rede social</a>` : ""}
+    </div>`;
+
+  function ajustarAlturaCarrossel() {
+    const medicao = document.createElement("div");
+    medicao.className = "carrossel-trilho";
+    Object.assign(medicao.style, {
+      position: "absolute",
+      left: "-10000px",
+      top: "0",
+      visibility: "hidden",
+      pointerEvents: "none",
+      width: `${trilho.clientWidth}px`,
+    });
+    medicao.innerHTML = docentes.map((d) => cartaoDocente(d, true)).join("");
+    document.body.append(medicao);
+    const altura = Math.ceil([...medicao.children]
+      .reduce((maior, card) => Math.max(maior, card.getBoundingClientRect().height), 0));
+    medicao.remove();
+    trilho.style.minHeight = `${altura}px`;
+  }
+
   function desenharCarrossel() {
     const n = docentes.length;
     const visiveis = Math.min(7, n);            // com poucos docentes, ninguém aparece repetido
@@ -45,13 +72,7 @@ if (trilho) {
     for (let i = 0; i < visiveis; i++) {
       const desloc = inicio + i;
       const d = docentes[(((atual + desloc) % n) + n) % n];
-      html += `
-        <div class="docente-card ${desloc === 0 ? "ativo" : ""}">
-          <img src="${escapar(d.foto)}" alt="Foto de ${escapar(d.nome)}">
-          <h3>${escapar(d.nome)}</h3>
-          <p>${escapar(d.area)}</p>
-          ${d.rede ? `<a href="${escapar(d.rede)}" target="_blank" rel="noopener">Rede social</a>` : ""}
-        </div>`;
+      html += cartaoDocente(d, desloc === 0);
     }
     trilho.innerHTML = html;
   }
@@ -79,6 +100,8 @@ if (trilho) {
     document.querySelector(".carrossel-seta.anterior").addEventListener("click", () => mudar(-1));
     document.querySelector(".carrossel-seta.proxima").addEventListener("click", () => mudar(1));
     desenharCarrossel();
+    ajustarAlturaCarrossel();
+    window.addEventListener("resize", ajustarAlturaCarrossel);
   }
 }
 
