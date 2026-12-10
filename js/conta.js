@@ -14,6 +14,7 @@ const conteudo = document.getElementById("conta-conteudo");
 const estado = {
   matriculaAluno: null, turmaProfessor: null, cursoGrade: 0,
   tipoPagamento: "alunos", busca: "", abertos: new Set(), turmaDoCurso: {},
+  vistaDocentes: "cards", buscaDocente: "",
 };
 
 
@@ -124,10 +125,9 @@ function aulasDaMatricula(m) {
   return db.ler("grade").filter((g) => g.cursoId === m.cursoId && (c?.temMaterias !== "Sim" || m.materias.includes(g.materiaId)));
 }
 
+// Só cursos SEM matérias têm docente responsável; matérias não têm docente
 function cursosDoProfessor() {
-  const materias = db.ler("materias");
-  return db.ler("cursos").filter((c) => c.docenteId === usuario.docenteId
-    || materias.some((m) => m.cursoId === c.id && m.docenteId === usuario.docenteId));
+  return db.ler("cursos").filter((c) => c.temMaterias !== "Sim" && c.docenteId === usuario.docenteId);
 }
 
 // Garante que o valor guardado ainda existe na lista de opções
@@ -195,8 +195,8 @@ const ABAS = [
           .toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
         const listaMaterias = c.temMaterias === "Sim"
           ? m.materias.map((id) => materias.find((x) => x.id === id)).filter(Boolean)
-              .map((x) => `<li>${escapar(x.nome)} <span>com ${escapar(nomeDe("docente", x.docenteId))}</span></li>`).join("")
-          : `<li>Curso completo <span>com ${escapar(nomeDe("docente", c.docenteId))}</span></li>`;
+              .map((x) => `<li>${escapar(x.nome)}</li>`).join("")
+          : `<li>Curso completo${c.docenteId ? ` <span>com ${escapar(nomeDe("docente", c.docenteId))}</span>` : ""}</li>`;
         return `
           <article class="meu-curso">
             <h2>${escapar(c.nome)}</h2>
@@ -300,7 +300,7 @@ const ABAS = [
         const opcoesSessao = todasSessoes.filter((s) => s.eventoId === ev.id).map((s) => [s.id, rotulo(s)]);
         return colapsavel("evento-" + ev.id, `${escapar(ev.titulo)} <span class="resumo">${vendidos} vendido(s) · ${confirmados} confirmado(s)</span>`, [
           "<h3>Dados do evento</h3>",
-          tabela({ chave: "eventos", cartoes: true, editavel: true, excluir: true, filtro: (e) => e.id === ev.id,
+          tabela({ chave: "eventos", cartoes: true, editavel: true, filtro: (e) => e.id === ev.id,
             campos: [["foto", "Capa (16:9)", "foto:16/9"], ["titulo", "Título", "text"], ["sinopse", "Sinopse", "textarea"],
               ["preco", "Preço", "dinheiro"], ["lugarMarcado", "Lugar marcado?", ["Sim", "Não"]],
               ...(ev.lugarMarcado === "Sim" ? [["mapa", "Mapa da sala", "mapa"]] : [])] }),
@@ -320,15 +320,17 @@ const ABAS = [
               lista.find((x) => x.id === item.id).presenca = "Confirmada";
               db.salvar("compras", lista);
             } }] }),
+          `<hr class="separador">`,
+          botao("Remover evento", () => removerEvento(ev), "botao-texto botao-perigo"),
         ]);
       });
-      aba("Ingressos e eventos", novoEvento, blocos);
+      aba("Ingressos e eventos", novoEvento, blocos.length ? blocos : `<p class="vazio">Nenhum evento cadastrado. Use “Novo evento”.</p>`);
   } },
 
   { id: "dir-cursos", grupo: "Direção", titulo: "Cursos e matérias", tipos: ["direcao"], abrir() {
       const novoCurso = botao("Novo curso", () => {
         const cursos = db.ler("cursos"), id = db.novoId(cursos);
-        cursos.push({ id, nome: "Novo curso", descricao: "", horario: "", docenteId: 1, temMaterias: "Não", duracaoSemanas: 24 });
+        cursos.push({ id, nome: "Novo curso", descricao: "", horario: "", docenteId: db.ler("docentes")[0]?.id ?? 0, temMaterias: "Não", duracaoSemanas: 24 });
         db.salvar("cursos", cursos);
         estado.abertos.add("curso-" + id);
         abrirAbaDoEndereco();
@@ -336,8 +338,10 @@ const ABAS = [
       const blocos = db.ler("cursos").map((c) => colapsavel("curso-" + c.id, escapar(c.nome), [
         tabela({ chave: "cursos", cartoes: true, editavel: true, excluir: true, filtro: (x) => x.id === c.id,
           campos: [["nome", "Nome", "text"], ["descricao", "Descrição", "textarea"], ["horario", "Horário (texto)", "text"],
-            ["duracaoSemanas", "Duração (semanas)", "number"], ["docenteId", "Docente responsável", "docente"],
-            ["temMaterias", "Tem mais de uma matéria?", ["Sim", "Não"]]] }),
+            ["duracaoSemanas", "Duração (semanas)", "number"],
+            ["temMaterias", "Tem mais de uma matéria?", ["Sim", "Não"]],
+            // professor responsável só existe em curso sem matérias; matérias não têm docente
+            ...(c.temMaterias === "Sim" ? [] : [["docenteId", "Docente responsável", "docente"]])] }),
         "<h3>Modalidades</h3>",
         "<p class='dica'>Nº de matérias = quantas o aluno escolhe nessa modalidade (0 = sem limite).</p>",
         tabela({ chave: "planos", editavel: true, excluir: true, filtro: (p) => p.cursoId === c.id,
@@ -347,17 +351,38 @@ const ABAS = [
         c.temMaterias === "Sim" ? [
           "<h3>Matérias</h3>",
           tabela({ chave: "materias", editavel: true, excluir: true, filtro: (m) => m.cursoId === c.id,
-            campos: [["nome", "Matéria", "text"], ["docenteId", "Docente", "docente"], ["disponivel", "Disponível no semestre", ["Sim", "Não"]]],
-            novo: () => ({ cursoId: c.id, nome: "Nova matéria", docenteId: c.docenteId, disponivel: "Sim" }) }),
+            campos: [["nome", "Matéria", "text"], ["disponivel", "Disponível no semestre", ["Sim", "Não"]]],
+            novo: () => ({ cursoId: c.id, nome: "Nova matéria", disponivel: "Sim" }) }),
         ] : "",
       ]));
-      aba("Cursos e matérias", novoCurso, blocos);
+      aba("Cursos e matérias", novoCurso, blocos.length ? blocos : `<p class="vazio">Nenhum curso cadastrado. Use “Novo curso”.</p>`);
   } },
 
   { id: "dir-docentes", grupo: "Direção", titulo: "Docentes", tipos: ["direcao"], abrir() {
-      aba("Docentes", tabela({ chave: "docentes", cartoes: true, editavel: true, excluir: true,
+      const emCards = estado.vistaDocentes === "cards";
+      const busca = document.createElement("input");
+      busca.type = "search"; busca.className = "busca"; busca.placeholder = "Buscar docente por nome ou área…";
+      busca.value = estado.buscaDocente;
+      busca.addEventListener("input", () => { estado.buscaDocente = busca.value; });
+      ligarBuscaLinhas(busca);
+
+      // alterna entre cards e lista (lembra a escolha)
+      const vista = document.createElement("div");
+      vista.className = "vista-alterna"; vista.setAttribute("role", "group"); vista.setAttribute("aria-label", "Modo de exibição");
+      [["cards", "Cards"], ["lista", "Lista"]].forEach(([v, texto]) => {
+        const b = botao(texto, () => { estado.vistaDocentes = v; abrirAbaDoEndereco(); }, "vista-botao" + (v === estado.vistaDocentes ? " ativo" : ""));
+        b.setAttribute("aria-pressed", v === estado.vistaDocentes);
+        vista.append(b);
+      });
+      const barra = document.createElement("div");
+      barra.className = "barra-ferramentas";
+      barra.append(busca, vista);
+
+      aba("Docentes", barra, tabela({ chave: "docentes", cartoes: emCards, editavel: true, excluir: true,
+        buscaDe: (d) => `${d.nome} ${d.area}`, textoVazio: "Nenhum docente cadastrado.",
         campos: [["foto", "Foto", "foto:5/7"], ["nome", "Nome", "text"], ["area", "Área", "text"], ["rede", "Rede social (link)", "text"]],
         novo: () => ({ nome: "Novo docente", area: "", foto: "img/docente.jpg", rede: "" }) }));
+      busca.dispatchEvent(new Event("input"));
   } },
 
   { id: "dir-grade", grupo: "Direção", titulo: "Grade horária", tipos: ["direcao"], abrir() {
@@ -388,6 +413,7 @@ const ABAS = [
       const desenharCorpo = () => {
         const termo = estado.busca.trim().toLowerCase();
         corpo.replaceChildren(...(termo ? [resultadosBusca(termo)] : cardsDosCursos()));
+        if (!corpo.children.length) corpo.innerHTML = `<p class="vazio">Cadastre um curso para criar turmas.</p>`;
       };
       busca.addEventListener("input", () => { estado.busca = busca.value; desenharCorpo(); });
       aba("Turmas", busca, corpo);
@@ -408,6 +434,8 @@ const ABAS = [
             if (vinculado) alert(`${aluno.nome} tem matrícula ou cobrança. Remova esses vínculos antes de apagar o cadastro.`);
             return !vinculado;
           } }));
+      conteudo.append(botao("Apagar todos os alunos", () => apagarTudo(
+        "Apagar TODOS os alunos?\nIsso apaga também as matrículas e as cobranças de alunos.", ["alunos", "matriculas", "pagamentos"]), "botao-texto botao-perigo"));
       busca.dispatchEvent(new Event("input"));
   } },
 
@@ -415,19 +443,28 @@ const ABAS = [
       const deAlunos = estado.tipoPagamento === "alunos";
       const seletor = dropdown("Mostrar", [["alunos", "Cobranças dos alunos"], ["professores", "Salários (instituição → professores)"]],
         estado.tipoPagamento, (v) => (estado.tipoPagamento = v));
+      const limpar = (rotuloBotao, texto, chaves) => botao(rotuloBotao, () => apagarTudo(texto, chaves), "botao-texto botao-perigo");
       if (!deAlunos) {
-        return aba("Pagamentos", seletor, colunasPagamento({
+        return aba("Pagamentos", seletor, limpar("Apagar todos os salários", "Apagar TODOS os salários?", ["salarios"]), colunasPagamento({
           chave: "salarios", editavel: true, acoes: [acaoPagar("salarios", () => usuario.email)],
           campos: [["docenteId", "Professor", "docente"], ...CAMPOS.mensalidade, ["status", "Status", ["Pendente", "Pago"]]],
-          novo: () => ({ docenteId: 1, descricao: "Salário", valor: 0, vencimento: hoje, status: "Pendente" }) }));
+          novo: () => {
+            const d = db.ler("docentes")[0];
+            if (!d) { alert("Cadastre um docente antes (aba “Docentes”)."); return null; }
+            return { docenteId: d.id, descricao: "Salário", valor: 0, vencimento: hoje, status: "Pendente" };
+          } }));
       }
-      aba("Pagamentos", seletor,
+      aba("Pagamentos", seletor, limpar("Apagar todas as cobranças", "Apagar TODAS as cobranças dos alunos?", ["pagamentos"]),
         "<p class='dica'>Crie a cobrança e use “Enviar ao aluno”: ela aparece no portal do aluno, que paga por lá. Rascunhos só você vê.</p>",
         botao("Cobrar uma turma inteira", () => modalCobrancaTurma()),
         colunasPagamento({
           chave: "pagamentos", editavel: true, acoes: [acaoEnviar],
           campos: [["alunoId", "Aluno", "aluno"], ...CAMPOS.mensalidade, ["status", "Status", ["Rascunho", "Pendente", "Pago"]]],
-          novo: () => ({ alunoId: db.ler("alunos")[0]?.id, descricao: "Mensalidade", valor: 0, vencimento: hoje, status: "Rascunho" }) }));
+          novo: () => {
+            const a = db.ler("alunos")[0];
+            if (!a) { alert("Cadastre um aluno antes (aba “Cadastro de alunos”)."); return null; }
+            return { alunoId: a.id, descricao: "Mensalidade", valor: 0, vencimento: hoje, status: "Rascunho" };
+          } }));
   } },
 
   { id: "dir-avisos", grupo: "Direção", titulo: "Avisos", tipos: ["direcao"], abrir() {
@@ -441,15 +478,38 @@ const ABAS = [
   } },
 ];
 
-/* ===== Ajudantes da Direção: turmas, matrículas, grade ===== */
+/* ===== Ajudantes da Direção: eventos, turmas, matrículas, grade ===== */
+// Esvazia listas inteiras (vale também no Firebase, pois passa por db.salvar)
+function apagarTudo(texto, chaves) {
+  if (!confirm(texto + "\n\nNão dá para desfazer.")) return;
+  chaves.forEach((c) => db.salvar(c, []));
+  abrirAbaDoEndereco();
+}
+
+// Remove o evento INTEIRO: dados, sessões e ingressos vendidos
+function removerEvento(ev) {
+  const sessoes = db.ler("sessoes").filter((s) => s.eventoId === ev.id);
+  const compras = db.ler("compras").filter((c) => c.eventoId === ev.id);
+  const ingressos = compras.reduce((soma, c) => soma + Number(c.quantidade), 0);
+  const aviso = `Remover “${ev.titulo}” por completo?\n\nSerão apagados também ${sessoes.length} sessão(ões)`
+    + (compras.length ? ` e ${compras.length} compra(s) de ingresso (${ingressos} ingresso(s)); os compradores perdem esses ingressos na conta deles` : "")
+    + ".\nNão dá para desfazer.";
+  if (!confirm(aviso)) return;
+  db.salvar("compras", db.ler("compras").filter((c) => c.eventoId !== ev.id));
+  db.salvar("sessoes", db.ler("sessoes").filter((s) => s.eventoId !== ev.id));
+  db.salvar("eventos", db.ler("eventos").filter((e) => e.id !== ev.id));
+  estado.abertos.delete("evento-" + ev.id); estado.abertos.delete("-evento-" + ev.id);
+  abrirAbaDoEndereco();
+}
+
 const minutos = (t) => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
 const deMinutos = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 
-// Busca que esconde linhas de tabela (aba Cadastro de alunos)
+// Busca que esconde linhas de tabela e cartões (abas Cadastro de alunos e Docentes)
 function ligarBuscaLinhas(input) {
   const aplicar = () => {
     const termo = input.value.trim().toLowerCase();
-    conteudo.querySelectorAll("tr[data-busca]").forEach((tr) => { tr.hidden = !!termo && !tr.dataset.busca.includes(termo); });
+    conteudo.querySelectorAll("[data-busca]").forEach((el) => { el.hidden = !!termo && !el.dataset.busca.includes(termo); });
   };
   input.addEventListener("input", aplicar);
   window.aposDesenhar = aplicar;
@@ -469,6 +529,7 @@ function moverAula(aula, dia, hora) {
 // Modal para criar ou editar uma aula (duplo clique na grade)
 function modalAula({ aula = null, dia = 1, inicio = "19:00", cursoId = null }) {
   const cursos = db.ler("cursos");
+  if (!cursos.length) return alert("Cadastre um curso antes (aba “Cursos e matérias”).");
   let escolhido = aula?.cursoId ?? cursoId ?? cursos[0].id;
   const modal = abrirModal(`
     <h2>${aula ? "Editar aula" : "Nova aula"}</h2>
@@ -612,6 +673,7 @@ function modalMatricula({ cursoId, turmaId = 0, matricula = null }) {
 // Gera uma cobrança em rascunho para cada aluno ativo de uma turma
 function modalCobrancaTurma() {
   const turmas = db.ler("turmas");
+  if (!turmas.length) return alert("Crie uma turma antes (aba “Turmas”).");
   const modal = abrirModal(`
     <h2>Cobrar uma turma inteira</h2>
     <div class="form-modal">
@@ -697,17 +759,19 @@ const minhasAbas = ABAS.filter((a) => a.tipos.includes(usuario.tipo));
 const grupos = [...new Set(minhasAbas.map((a) => a.grupo))];
 
 menuConta.innerHTML = `
-  <nav>${grupos.map((g) => `
-    <p class="conta-tipo">${g}</p>
-    ${minhasAbas.filter((a) => a.grupo === g).map((a) => `<a href="#${a.id}">${a.titulo}</a>`).join("")}`).join("")}
-  </nav>
-  <label class="conta-menu-celular"><span>Ir para</span>
-    <select>${grupos.map((g) => `<optgroup label="${g}">${minhasAbas.filter((a) => a.grupo === g)
-      .map((a) => `<option value="${a.id}">${a.titulo}</option>`).join("")}</optgroup>`).join("")}</select>
-  </label>
-  <div class="conta-menu-rodape">
-    ${usuario.tipo === "direcao" ? `<button class="botao-texto" id="restaurar">Restaurar dados de teste</button>` : ""}
-    <button class="botao-texto" id="sair">Sair</button>
+  <div class="conta-menu-fixo">
+    <nav>${grupos.map((g) => `
+      <p class="conta-tipo">${g}</p>
+      ${minhasAbas.filter((a) => a.grupo === g).map((a) => `<a href="#${a.id}">${a.titulo}</a>`).join("")}`).join("")}
+    </nav>
+    <label class="conta-menu-celular"><span>Ir para</span>
+      <select>${grupos.map((g) => `<optgroup label="${g}">${minhasAbas.filter((a) => a.grupo === g)
+        .map((a) => `<option value="${a.id}">${a.titulo}</option>`).join("")}</optgroup>`).join("")}</select>
+    </label>
+    <div class="conta-menu-rodape">
+      ${usuario.tipo === "direcao" ? `<button class="botao-texto" id="restaurar">Apagar todos os dados</button>` : ""}
+      <button class="botao-texto" id="sair">Sair</button>
+    </div>
   </div>`;
 
 function abrirAbaDoEndereco() {
@@ -725,6 +789,6 @@ window.recarregar = abrirAbaDoEndereco;
 window.addEventListener("hashchange", () => { abrirAbaDoEndereco(); window.scrollTo(0, 0); });
 document.getElementById("sair").addEventListener("click", auth.sair);
 document.getElementById("restaurar")?.addEventListener("click", () => {
-  if (confirm("Apagar todas as alterações e voltar aos dados de teste?")) { db.restaurar(); abrirAbaDoEndereco(); }
+  if (confirm("Apagar TODOS os dados cadastrados (cursos, alunos, eventos, pagamentos…)? Os logins continuam.")) { db.restaurar(); abrirAbaDoEndereco(); }
 });
 abrirAbaDoEndereco();

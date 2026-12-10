@@ -10,6 +10,7 @@
 </head>
 <body>
   <div id="header-global"></div>  <!-- preenchido por partials/header.js -->
+  <script src="partials/header.js"></script>
 
   <main>
     <!-- ===== HERO ===== -->
@@ -29,7 +30,8 @@
     <div class="foto-separador" style="background-image: url('img/foto-sobre.jpg');"></div>
     <section class="secao sobre" id="sobre">
       <h2>Sobre nós</h2>
-      <p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris.</p>
+      <p>Resistência. Inovação. Arte.</p>
+      <p>Estes foram os pilares principais para o início de um projeto primoroso, que tem por objetivo transformar a vida das pessoas, não só com a atuação, mas com a compreensão da arte de atuar como uma ferramenta de evolução social, ética e filosófica de todo o mundo.</p>
     </section>
 
     <!-- ===== DOCENTES (carrossel cíclico) ===== -->
@@ -47,12 +49,9 @@
   </main>
 
   <div id="footer-global"></div>  <!-- preenchido por partials/footer.js -->
-
-  <script src="partials/header.js"></script>
   <script src="partials/footer.js"></script>
+
   <script src="js/dados.js"></script>
-  <script src="js/componentes.js"></script>
-  <script src="js/layout.js"></script>
-  <script src="js/site.js"></script>
+  <script src="js/firebase.js" data-depois="js/componentes.js,js/site.js"></script>
 </body>
 </html>

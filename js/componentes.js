@@ -391,7 +391,8 @@ function gradeSemanal(aulas, { editavel = false, aoCelula, aoAula, aoMover } = {
    ["A", "B"] ou [[valor, texto], ...] para listas | "foto:16/9" para foto com recorte
    "materias" mostra a lista de matérias. fixo = só leitura mesmo em tabela editável.
    Opções: chave, campos, filtro, editavel, excluir, novo(), cartoes, acoes, textoVazio, ordenar,
-   aoExcluir(item) (devolva false para impedir), buscaDe(item) (texto usado na busca) */
+   aoExcluir(item) (devolva false para impedir), buscaDe(item) (texto usado na busca),
+   novo() pode devolver null para cancelar a criação */
 function celula(item, [chave, , tipo, fixo], editavel) {
   const valor = item[chave] ?? "";
   if (tipo === "materias") return escapar(nomesMaterias(valor));
@@ -400,7 +401,8 @@ function celula(item, [chave, , tipo, fixo], editavel) {
       ${editavel && !fixo ? `<button class="botao botao-pequeno" data-mapa="${chave}">Montar mapa da sala</button>` : ""}</div>`;
   }
   if (String(tipo).startsWith("foto")) {
-    return `<div class="campo-foto"><img src="${escapar(valor)}" alt="">
+    const [fa, fb] = tipo.split(":")[1].split("/").map(Number);
+    return `<div class="campo-foto ${fa < fb ? "retrato" : ""}"><img src="${escapar(valor)}" alt="">
       ${editavel && !fixo ? `<button class="botao-texto" data-foto="${chave}" data-proporcao="${tipo.split(":")[1]}">Trocar foto</button>` : ""}</div>`;
   }
   if (!editavel || fixo) {
@@ -413,7 +415,7 @@ function celula(item, [chave, , tipo, fixo], editavel) {
   if (REFERENCIAS[tipo] || Array.isArray(tipo)) {
     const opcoes = Array.isArray(tipo)
       ? tipo.map((o) => (Array.isArray(o) ? o : [o, o]))
-      : [...(tipo === "curso" ? [[0, "Geral"]] : []), ...db.ler(REFERENCIAS[tipo]).map((x) => [x.id, rotulo(x)])];
+      : [...(tipo === "curso" ? [[0, "Geral"]] : []), ...(tipo === "docente" ? [[0, "— nenhum —"]] : []), ...db.ler(REFERENCIAS[tipo]).map((x) => [x.id, rotulo(x)])];
     return `<select data-campo="${chave}">${opcoes.map(([v, t]) =>
       `<option value="${escapar(v)}" ${String(v) === String(valor) ? "selected" : ""}>${escapar(t)}</option>`).join("")}</select>`;
   }
@@ -470,6 +472,9 @@ function tabela({ chave, campos, filtro = () => true, editavel = false, excluir 
     const v = e.target.value;
     item[campo] = e.target.type === "number" || (e.target.tagName === "SELECT" && v !== "" && !isNaN(v)) ? Number(v) : v;
     db.salvar(chave, lista);
+    // mantém o texto da busca em dia com o que acabou de ser editado
+    const linha = e.target.closest("[data-busca]");
+    if (linha) linha.dataset.busca = (buscaDe ? buscaDe(item) : item.nome || item.titulo || "").toLowerCase();
     if (e.target.tagName === "SELECT") window.recarregar?.(); // o item pode ter mudado de grupo
   });
 
@@ -510,7 +515,9 @@ function tabela({ chave, campos, filtro = () => true, editavel = false, excluir 
       if (!confirm("Remover este item?")) return;
       lista = lista.filter((x) => x.id !== item.id);
     } else if (botao.hasAttribute("data-adicionar")) {
-      lista.push({ id: db.novoId(lista), ...novo() });
+      const dados = novo();
+      if (!dados) return; // quem chamou desistiu (ex.: falta um cadastro necessário)
+      lista.push({ id: db.novoId(lista), ...dados });
     } else return;
     db.salvar(chave, lista);
     desenhar();

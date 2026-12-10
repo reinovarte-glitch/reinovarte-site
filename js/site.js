@@ -20,7 +20,7 @@ if (listaCursos) {
         <p class="curso-preco">${preco}</p>
         <a href="matricula.html?curso=${c.id}" class="botao botao-destaque">Matricule-se</a>
       </div>`;
-  }).join("");
+  }).join("") || `<p class="vazio">Em breve, novos cursos.</p>`;
 }
 
 
@@ -32,8 +32,11 @@ if (trilho) {
 
   function desenharCarrossel() {
     const n = docentes.length;
+    const visiveis = Math.min(7, n);            // com poucos docentes, ninguém aparece repetido
+    const inicio = -Math.floor((visiveis - 1) / 2);
     let html = "";
-    for (let desloc = -3; desloc <= 3; desloc++) {
+    for (let i = 0; i < visiveis; i++) {
+      const desloc = inicio + i;
       const d = docentes[(((atual + desloc) % n) + n) % n];
       html += `
         <div class="docente-card ${desloc === 0 ? "ativo" : ""}">
@@ -46,9 +49,15 @@ if (trilho) {
     trilho.innerHTML = html;
   }
 
-  document.querySelector(".carrossel-seta.anterior").addEventListener("click", () => { atual--; desenharCarrossel(); });
-  document.querySelector(".carrossel-seta.proxima").addEventListener("click", () => { atual++; desenharCarrossel(); });
-  desenharCarrossel();
+  const secaoDocentes = trilho.closest(".docentes");
+  if (!docentes.length) secaoDocentes.hidden = true;   // nada cadastrado: a seção inteira some
+  else {
+    const setas = document.querySelectorAll(".carrossel-seta");
+    if (docentes.length < 2) setas.forEach((b) => (b.hidden = true));
+    document.querySelector(".carrossel-seta.anterior").addEventListener("click", () => { atual--; desenharCarrossel(); });
+    document.querySelector(".carrossel-seta.proxima").addEventListener("click", () => { atual++; desenharCarrossel(); });
+    desenharCarrossel();
+  }
 }
 
 
@@ -184,9 +193,9 @@ if (areaEvento) {
    Se veio de outra página (ex.: compra), volta para ela depois de entrar. */
 const formLogin = document.getElementById("form-login");
 if (formLogin) {
-  formLogin.addEventListener("submit", (e) => {
+  formLogin.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const ok = auth.entrar(formLogin.email.value.trim(), formLogin.senha.value);
+    const ok = await auth.entrar(formLogin.email.value.trim(), formLogin.senha.value);
     const voltar = new URLSearchParams(location.search).get("voltar");
     if (!ok) document.getElementById("login-aviso").hidden = false;
     else location.href = voltar && /^[\w-]+\.html/.test(voltar) ? voltar : "conta.html";
@@ -197,7 +206,7 @@ if (formLogin) {
 /* ===== 6. CADASTRO (cadastro.html) — toda conta nova é Visitante ===== */
 const formCadastro = document.getElementById("form-cadastro");
 if (formCadastro) {
-  formCadastro.addEventListener("submit", (e) => {
+  formCadastro.addEventListener("submit", async (e) => {
     e.preventDefault();
     const aviso = document.getElementById("cadastro-aviso");
     const { nome, email, senha, confirmar } = formCadastro;
@@ -208,9 +217,17 @@ if (formCadastro) {
     else if (senha.value !== confirmar.value) erro = "As senhas não são iguais.";
     if (erro) { aviso.textContent = erro; aviso.hidden = false; return; }
 
-    usuarios.push({ email: email.value.trim(), senha: senha.value, tipo: "visitante", nome: nome.value.trim() });
-    db.salvar("usuarios", usuarios);
-    auth.entrar(email.value.trim(), senha.value);
+    if (auth.cadastrar) { // Firebase
+      try { await auth.cadastrar(nome.value.trim(), email.value.trim(), senha.value); }
+      catch (err) {
+        aviso.textContent = err.code === "auth/email-already-in-use" ? "Já existe uma conta com esse e-mail." : "Não foi possível criar a conta.";
+        aviso.hidden = false; return;
+      }
+    } else {
+      usuarios.push({ email: email.value.trim(), senha: senha.value, tipo: "visitante", nome: nome.value.trim() });
+      db.salvar("usuarios", usuarios);
+      auth.entrar(email.value.trim(), senha.value);
+    }
     location.href = "conta.html";
   });
 }
@@ -220,10 +237,13 @@ if (formCadastro) {
    Curso → modalidade → matérias. A modalidade limita quantas matérias podem ser
    escolhidas, e só aparecem as que a Direção marcou como disponíveis. */
 const areaMatricula = document.getElementById("matricula");
-if (areaMatricula) {
-  const cursos = db.ler("cursos");
+const cursosMatricula = areaMatricula ? db.ler("cursos") : [];
+if (areaMatricula && !cursosMatricula.length) {
+  areaMatricula.innerHTML = `<h1>Matrícula</h1><p>As matrículas ainda não estão abertas. <a href="index.html">Voltar ao início</a>.</p>`;
+} else if (areaMatricula) {
+  const cursos = cursosMatricula;
   const escolha = {
-    cursoId: Number(new URLSearchParams(location.search).get("curso")) || cursos[0].id,
+    cursoId: (cursos.find((c) => c.id === Number(new URLSearchParams(location.search).get("curso"))) || cursos[0]).id,
     planoId: null,
     materias: [],
   };

@@ -1,0 +1,25 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function logado() { return request.auth != null; }
+    function tipo() { return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.tipo; }
+
+    match /usuarios/{uid} {
+      allow read: if logado() && request.auth.uid == uid;
+      allow create: if logado() && request.auth.uid == uid && request.resource.data.tipo == 'visitante';
+      // única mudança que a própria pessoa faz: visitante -> aluno
+      allow update: if logado() && request.auth.uid == uid
+        && resource.data.tipo == 'visitante' && request.resource.data.tipo == 'aluno';
+    }
+
+    match /dados/{chave} {
+      allow read: if chave in ['docentes','cursos','planos','materias','grade','eventos','sessoes']
+        || (logado() && chave != 'salarios')
+        || (logado() && tipo() in ['professor','direcao']);
+      allow write: if logado() && (
+        chave in ['compras','transacoes','alunos','matriculas','pagamentos']
+        || tipo() == 'direcao'
+        || (tipo() == 'professor' && chave in ['avisos','salarios']));
+    }
+  }
+}
