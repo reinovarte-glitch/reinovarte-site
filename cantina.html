@@ -15,13 +15,46 @@
   <script src="partials/header.js"></script>
 
   <main class="pagina">
-    <section class="secao">
+    <section class="secao cantina-pagina">
+      <p class="cantina-etiqueta">Retirada no balcão</p>
       <h1>Cantina</h1>
+      <p class="cantina-intro">Escolha seus produtos e faça o pedido para retirar no balcão.</p>
+      <p class="cantina-aviso">Os pagamentos online são reais. A InfinitePay não oferece ambiente de homologação.</p>
+
+      <div id="cantina-login" class="cantina-mensagem" hidden></div>
+      <form id="cantina-form" hidden>
+        <div id="cantina-catalogo" class="cantina-catalogo"></div>
+        <p id="cantina-desconto" class="cantina-desconto" hidden></p>
+        <div class="cantina-dados-pedido">
+          <div class="cantina-pedido-campos">
+            <label for="cantina-nome">Nome do cliente
+              <input id="cantina-nome" name="nome" type="text" maxlength="100" autocomplete="name" required>
+            </label>
+            <label for="cantina-observacoes">Observações <span>(opcional)</span>
+              <textarea id="cantina-observacoes" name="observacoes" rows="2" maxlength="500" placeholder="Detalhes do pedido"></textarea>
+            </label>
+          </div>
+
+          <fieldset>
+            <legend>Forma de pagamento</legend>
+            <label class="cantina-opcao"><input type="radio" name="metodo" value="online" checked> Pix ou cartão online</label>
+            <label class="cantina-opcao"><input type="radio" name="metodo" value="dinheiro"> Dinheiro no balcão</label>
+          </fieldset>
+
+          <div class="cantina-pedido-final">
+            <div class="cantina-total"><span>Total</span><strong id="cantina-total">R$ 0,00</strong></div>
+            <button class="botao botao-destaque" type="submit">Fazer pedido</button>
+          </div>
+        </div>
+      </form>
+      <div id="cantina-status" class="cantina-mensagem" role="status" aria-live="polite" hidden></div>
     </section>
   </main>
 
   <div id="footer-global"></div>  <!-- preenchido por partials/footer.js -->
   <script src="partials/footer.js"></script>
 
-  </body>
+  <script src="js/dados.js"></script>
+  <script src="js/firebase.js" data-depois="js/cantina.js"></script>
+</body>
 </html>

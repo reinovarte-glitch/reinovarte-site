@@ -23,7 +23,7 @@ const conteudo = document.getElementById("conta-conteudo");
 const estado = {
   matriculaAluno: null, turmaProfessor: null, cursoGrade: 0,
   tipoPagamento: "alunos", busca: "", abertos: new Set(), turmaSelecionada: null, cursoSemTurmaSelecionado: null,
-  buscaDocente: "", buscaAlunos: "", ordenacaoAlunos: "matricula-asc",
+  buscaDocente: "", buscaAlunos: "", ordenacaoAlunos: "matricula-asc", filtroPedidosCantina: "todos",
 };
 
 
@@ -928,6 +928,233 @@ const ABAS = [
       }
   } },
 
+  { id: "dir-cantina", grupo: "Cantina", titulo: "Cantina", tipos: ["direcao", "cantina"], abrir() {
+      const painelPedidos = document.createElement("section");
+      painelPedidos.className = "cantina-pedidos-admin";
+      painelPedidos.innerHTML = `
+        <div class="cantina-pedidos-cabecalho">
+          <div><h2>Pedidos recentes</h2><p class="cantina-pedidos-status" role="status" aria-live="polite"></p></div>
+          <div class="cantina-pedidos-filtros" role="group" aria-label="Filtrar pedidos">
+            ${[["todos", "Todos"], ["pendentes", "Pendentes"], ["pagos", "Pagos"], ["falhas", "Falhas"]]
+              .map(([valor, rotulo]) => `<button type="button" class="botao botao-pequeno" data-filtro-pedidos="${valor}">${rotulo}</button>`).join("")}
+          </div>
+        </div>
+        <div class="cantina-pedidos-grade"></div>`;
+      const statusPedidos = painelPedidos.querySelector(".cantina-pedidos-status");
+      const gradePedidos = painelPedidos.querySelector(".cantina-pedidos-grade");
+      let pedidosCarregados = [];
+
+      const categoriaPedido = (pedido) => pedido.status === "pago" ? "pagos"
+        : pedido.status.startsWith("aguardando_") ? "pendentes" : "falhas";
+      const atualizarFiltros = () => {
+        painelPedidos.querySelectorAll("[data-filtro-pedidos]").forEach((botaoFiltro) => {
+          const ativo = botaoFiltro.dataset.filtroPedidos === estado.filtroPedidosCantina;
+          botaoFiltro.classList.toggle("ativo", ativo);
+          botaoFiltro.setAttribute("aria-pressed", String(ativo));
+        });
+      };
+      const desenharPedidos = () => {
+        atualizarFiltros();
+        const filtrados = estado.filtroPedidosCantina === "todos"
+          ? pedidosCarregados
+          : pedidosCarregados.filter((pedido) => categoriaPedido(pedido) === estado.filtroPedidosCantina);
+        statusPedidos.textContent = filtrados.length ? "" : "Nenhum pedido nesta categoria.";
+        gradePedidos.innerHTML = filtrados.map((pedido) => {
+          const categoria = categoriaPedido(pedido);
+          const statusTexto = categoria === "pagos" ? "Pago"
+            : categoria === "pendentes" ? "Pendente" : "Falha no checkout";
+          const itens = (pedido.items || []).map((item) =>
+            `<li>${item.quantidade} × ${escapar(item.nome)} — ${formatar.dinheiro(item.totalCentavos / 100)}</li>`).join("");
+          const forma = pedido.method === "gratuito" ? "Coberto pelo desconto"
+            : pedido.method === "dinheiro" ? "Dinheiro no balcão" : "Pix ou cartão";
+          const confirmar = pedido.method === "dinheiro" && pedido.status === "aguardando_pagamento_no_balcao"
+            ? `<button class="botao botao-pequeno" type="button" data-confirmar-pedido="${escapar(pedido.id)}">Confirmar dinheiro recebido</button>`
+            : "";
+          const validadeLink = Date.parse(pedido.expires_at || "");
+          const linkAtivo = pedido.method === "online" && pedido.status === "aguardando_pagamento"
+            && (!Number.isFinite(validadeLink) || validadeLink > Date.now());
+          const remover = `<button class="botao-texto botao-perigo" type="button" data-remover-pedido="${escapar(pedido.id)}" ${linkAtivo ? 'disabled title="Aguarde a validade do link de pagamento terminar."' : ""}>${linkAtivo ? "Link ativo" : "Remover pedido"}</button>`;
+          return `<article class="cantina-pedido-admin">
+            <div class="cantina-pedido-topo">
+              <span class="cantina-status-pedido ${categoria}">${statusTexto}</span>
+              <time datetime="${escapar(pedido.created_at)}">${new Date(pedido.created_at).toLocaleString("pt-BR")}</time>
+            </div>
+            <h3>${escapar(pedido.customer_name)}</h3>
+            <ul>${itens}</ul>
+            <p>${forma} · desconto: ${formatar.dinheiro(pedido.discount_cents / 100)}</p>
+            <strong>Total: ${formatar.dinheiro(pedido.amount_cents / 100)}</strong>
+            ${pedido.observations ? `<p>Observações: ${escapar(pedido.observations)}</p>` : ""}
+            <div class="cantina-pedido-acoes">
+              ${confirmar}
+              ${remover}
+            </div>
+          </article>`;
+        }).join("");
+      };
+
+      const atualizarPedidos = async () => {
+        statusPedidos.textContent = "Carregando pedidos...";
+        try {
+          const resultado = await db.listarPedidosCantina();
+          pedidosCarregados = resultado.pedidos || [];
+          desenharPedidos();
+        } catch (erro) {
+          console.error("Pedidos da Cantina:", erro);
+          statusPedidos.textContent = erro.message || "Não foi possível carregar os pedidos.";
+        }
+      };
+      painelPedidos.addEventListener("click", async (evento) => {
+        const botaoFiltro = evento.target.closest("[data-filtro-pedidos]");
+        if (botaoFiltro) {
+          estado.filtroPedidosCantina = botaoFiltro.dataset.filtroPedidos;
+          desenharPedidos();
+          return;
+        }
+        const botaoConfirmar = evento.target.closest("[data-confirmar-pedido]");
+        const botaoRemover = evento.target.closest("[data-remover-pedido]");
+        if (botaoConfirmar) {
+          botaoConfirmar.disabled = true;
+          try {
+            await db.confirmarPagamentoDinheiroCantina(botaoConfirmar.dataset.confirmarPedido);
+            await atualizarPedidos();
+          } catch (erro) {
+            console.error("Confirmação do pagamento da Cantina:", erro);
+            statusPedidos.textContent = erro.message || "Não foi possível confirmar o pagamento.";
+            botaoConfirmar.disabled = false;
+          }
+          return;
+        }
+        if (botaoRemover) {
+          if (!confirm("Remover este pedido? Esta ação não pode ser desfeita.")) return;
+          botaoRemover.disabled = true;
+          try {
+            await db.removerPedidoCantina(botaoRemover.dataset.removerPedido);
+            await atualizarPedidos();
+          } catch (erro) {
+            console.error("Remoção do pedido da Cantina:", erro);
+            statusPedidos.textContent = erro.message || "Não foi possível remover o pedido.";
+            botaoRemover.disabled = false;
+          }
+        }
+      });
+      const botaoAtualizar = botao("Atualizar pedidos", atualizarPedidos);
+      const tabelaProdutos = tabela({
+          chave: "produtosCantina",
+          cartoes: true,
+          editavel: true,
+          excluir: true,
+          textoVazio: "Nenhum produto cadastrado. Adicione o primeiro produto.",
+          campos: [
+            ["foto", "Foto", "foto:1/1"],
+            ["nome", "Nome", "text"],
+            ["descricao", "Descrição", "textarea"],
+            ["preco", "Preço", "dinheiro"],
+            ["descontoAluno", "Desconto para alunos (%)", "number"],
+          ],
+          confirmarAlteracao(item, campo, valor) {
+            if (campo === "nome" && (String(valor).trim().length < 2 || String(valor).length > 100)) {
+              alert("O nome do produto precisa ter entre 2 e 100 caracteres.");
+              return false;
+            }
+            if (campo === "descricao" && String(valor).length > 1000) {
+              alert("A descrição pode ter no máximo 1.000 caracteres.");
+              return false;
+            }
+            if (campo === "preco" && (!Number.isFinite(Number(valor))
+              || !Number.isSafeInteger(Math.round(Number(valor) * 100))
+              || Math.round(Number(valor) * 100) < 1)) {
+              alert("O preço precisa ser de pelo menos R$ 0,01.");
+              return false;
+            }
+            if (campo === "descontoAluno"
+              && (!Number.isInteger(Number(valor)) || Number(valor) < 0 || Number(valor) > 100)) {
+              alert("Informe um desconto inteiro entre 0% e 100%.");
+              return false;
+            }
+            return true;
+          },
+          novo: () => ({ nome: "Novo produto", foto: "", descricao: "", preco: 0.01, descontoAluno: 0 }),
+        });
+      tabelaProdutos.classList.add("cantina-admin-produtos");
+
+      const blocos = [
+        `<p>${usuario.tipo === "direcao"
+          ? "Gerencie pedidos, produtos, preços e descontos para alunos."
+          : "Confira os pedidos e mantenha o cardápio atualizado."}</p>`,
+      ];
+
+      if (usuario.tipo === "direcao") {
+        const painelAcesso = document.createElement("section");
+        painelAcesso.className = "cantina-acessos";
+        painelAcesso.innerHTML = `
+          <h2>Acesso ao portal da Cantina</h2>
+          <p>Digite o e-mail de uma conta já cadastrada para conceder acesso exclusivo à Cantina.</p>
+          <form class="cantina-acesso-form">
+            <label for="cantina-acesso-email">E-mail da conta</label>
+            <input id="cantina-acesso-email" type="email" required>
+            <button class="botao botao-pequeno" type="submit">Conceder acesso</button>
+          </form>
+          <p class="cantina-acesso-status" role="status" aria-live="polite"></p>
+          <div class="cantina-acesso-lista"></div>`;
+        const formAcesso = painelAcesso.querySelector(".cantina-acesso-form");
+        const emailAcesso = painelAcesso.querySelector("#cantina-acesso-email");
+        const statusAcesso = painelAcesso.querySelector(".cantina-acesso-status");
+        const listaAcesso = painelAcesso.querySelector(".cantina-acesso-lista");
+        const atualizarAcessos = async () => {
+          try {
+            const contasCantina = (await db.contas()).filter((conta) => conta.tipo === "cantina");
+            listaAcesso.innerHTML = contasCantina.length
+              ? contasCantina.map((conta) => `<div class="cantina-acesso-item">
+                  <span><strong>${escapar(conta.nome || conta.email)}</strong><small>${escapar(conta.email || "")}</small></span>
+                  <button class="botao-texto botao-perigo" type="button" data-revogar-cantina="${escapar(conta.uid)}">Revogar</button>
+                </div>`).join("")
+              : "<p class='vazio'>Nenhuma conta da Cantina liberada.</p>";
+          } catch (erro) {
+            console.error("Contas da Cantina:", erro);
+            statusAcesso.textContent = erro.message || "Não foi possível carregar as contas.";
+          }
+        };
+        formAcesso.addEventListener("submit", async (evento) => {
+          evento.preventDefault();
+          const email = emailAcesso.value.trim().toLowerCase();
+          try {
+            const conta = (await db.contas()).find((item) => (item.email || "").toLowerCase() === email);
+            if (!conta) {
+              statusAcesso.textContent = "Essa conta ainda não está cadastrada. Peça para a pessoa criar a conta primeiro.";
+              return;
+            }
+            await db.alterarAcessoCantina(conta.uid, true);
+            statusAcesso.textContent = `Acesso concedido a ${email}.`;
+            formAcesso.reset();
+            await atualizarAcessos();
+          } catch (erro) {
+            console.error("Concessão de acesso à Cantina:", erro);
+            statusAcesso.textContent = erro.message || "Não foi possível conceder o acesso.";
+          }
+        });
+        painelAcesso.addEventListener("click", async (evento) => {
+          const botaoRevogar = evento.target.closest("[data-revogar-cantina]");
+          if (!botaoRevogar || !confirm("Revogar o acesso ao portal da Cantina?")) return;
+          botaoRevogar.disabled = true;
+          try {
+            await db.alterarAcessoCantina(botaoRevogar.dataset.revogarCantina, false);
+            statusAcesso.textContent = "Acesso revogado.";
+            await atualizarAcessos();
+          } catch (erro) {
+            console.error("Revogação de acesso à Cantina:", erro);
+            statusAcesso.textContent = erro.message || "Não foi possível revogar o acesso.";
+            botaoRevogar.disabled = false;
+          }
+        });
+        blocos.push(painelAcesso);
+        atualizarAcessos();
+      }
+
+      blocos.push(painelPedidos, botaoAtualizar, "<h2>Cardápio e preços</h2>", tabelaProdutos);
+      aba("Cantina", blocos);
+      atualizarPedidos();
+  } },
+
   { id: "dir-cursos", grupo: "Direção", titulo: "Cursos e matérias", tipos: ["direcao"], abrir() {
       const novoCurso = botao("Novo curso", () => {
         const cursos = db.ler("cursos"), id = novoIdCurso();
@@ -1783,7 +2010,7 @@ const minhasAbas = ABAS.filter((a) => a.tipos.includes(usuario.tipo));
 // o portal do cargo vem primeiro (e abre por padrão); "Minha conta" fica no fim
 minhasAbas.sort((a, b) => (a.grupo === "Minha conta") - (b.grupo === "Minha conta"));
 const grupos = [...new Set(minhasAbas.map((a) => a.grupo))];
-const CARGOS = { visitante: "Visitante", aluno: "Aluno", professor: "Professor", direcao: "Direção" };
+const CARGOS = { visitante: "Visitante", aluno: "Aluno", professor: "Professor", direcao: "Direção", cantina: "Cantina" };
 const meuNumero = usuario.tipo === "aluno" && db.ler("alunos").find((a) => usuario.alunoId ? a.id === usuario.alunoId : a.email === usuario.email)?.numero;
 menuConta.dataset.tipo = usuario.tipo;
 

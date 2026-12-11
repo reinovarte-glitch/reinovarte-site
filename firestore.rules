@@ -84,6 +84,10 @@ service cloud.firestore {
     match /grade/{id}    { allow read: if true; }
     match /eventos/{id}  { allow read: if true; }
     match /sessoes/{id}  { allow read: if true; }
+    match /produtosCantina/{id} {
+      allow read: if true;
+      allow write: if direcao() || tipo() == 'cantina';
+    }
     match /turmas/{id}   { allow read: if aluno() || prof(); }
 
     match /alunos/{id} {

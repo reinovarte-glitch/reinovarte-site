@@ -13,6 +13,7 @@ const FIREBASE_CONFIG = {
   appId: "1:874681277747:web:d8db77be384261d2d1b246",
   measurementId: "G-508B0FFMQK",
 };
+const CANTINA_API_URL = "https://reinovarte-cantina.reinovarte.workers.dev";
 
 (async () => {
   // scripts da página: só rodam depois que os dados chegarem
@@ -57,6 +58,62 @@ async function conectar(carregar) {
   db.alterarEmailAluno = async (alunoId, email) => {
     await funcoes.httpsCallable("alterarEmailAluno")({ alunoId, email });
   };
+  const chamarApiCantina = async (caminho, dados) => {
+    if (!CANTINA_API_URL) {
+      throw new Error("A API da Cantina ainda não foi publicada/configurada.");
+    }
+    if (!login.currentUser) {
+      throw new Error("Entre na sua conta para continuar.");
+    }
+    const token = await login.currentUser.getIdToken();
+    let resposta;
+    try {
+      resposta = await fetch(`${CANTINA_API_URL.replace(/\/+$/, "")}${caminho}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(dados),
+      });
+    } catch (error) {
+      console.error("API da Cantina indisponível:", error);
+      throw new Error("Não foi possível conectar ao serviço de pedidos da Cantina.");
+    }
+    const resultado = await resposta.json().catch(() => null);
+    if (!resposta.ok || !resultado) {
+      throw new Error(resultado?.error || "O serviço da Cantina não conseguiu processar o pedido.");
+    }
+    return resultado;
+  };
+  const consultarApiCantina = async (caminho) => {
+    if (!CANTINA_API_URL) {
+      throw new Error("A API da Cantina ainda não foi publicada/configurada.");
+    }
+    if (!login.currentUser) throw new Error("Entre com uma conta da equipe da Cantina para continuar.");
+    const token = await login.currentUser.getIdToken();
+    let resposta;
+    try {
+      resposta = await fetch(`${CANTINA_API_URL.replace(/\/+$/, "")}${caminho}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+    } catch (error) {
+      console.error("API da Cantina indisponível:", error);
+      throw new Error("Não foi possível conectar ao serviço de pedidos da Cantina.");
+    }
+    const resultado = await resposta.json().catch(() => null);
+    if (!resposta.ok || !resultado) {
+      throw new Error(resultado?.error || "O serviço da Cantina não conseguiu processar o pedido.");
+    }
+    return resultado;
+  };
+  db.criarPedidoCantina = (pedido) => chamarApiCantina("/api/cantina/orders", pedido);
+  db.confirmarPagamentoCantina = (dados) => chamarApiCantina("/api/cantina/verify", dados);
+  db.confirmarPagamentoDinheiroCantina = (pedidoId) =>
+    chamarApiCantina("/api/cantina/cash/confirm", { pedidoId });
+  db.listarPedidosCantina = () => consultarApiCantina("/api/cantina/admin/orders");
+  db.removerPedidoCantina = (pedidoId) =>
+    chamarApiCantina("/api/cantina/admin/orders/delete", { pedidoId });
   const SESSAO = "reinovarte:sessao";
   const chaves = Object.keys(DADOS_INICIAIS).filter((c) => c !== "usuarios");
   const erroAoSalvar = (e) => { console.error(e); alert("Não foi possível salvar no banco de dados."); };
@@ -113,7 +170,7 @@ async function conectar(carregar) {
     const semNumero = (tipo === "aluno" && ["matriculas", "pagamentos"].includes(c) && !Number.isInteger(atual.alunoId))
       || (tipo === "professor" && ["salarios", "matriculas"].includes(c) && !Number.isInteger(atual.docenteId));
     if (semNumero) { console.warn(`usuarios/${uid}: falta alunoId/docenteId do tipo número`); return []; }
-    if (["docentes", "cursos", "planos", "materias", "grade", "eventos", "sessoes"].includes(c) || tipo === "direcao") return docs(col(c));
+    if (["docentes", "cursos", "planos", "materias", "grade", "eventos", "sessoes", "produtosCantina"].includes(c) || tipo === "direcao") return docs(col(c));
     if (!user) return [];
     if (c === "compras" || c === "transacoes") return docs(col(c).where("uid", "==", uid));
     if ((c === "turmas" || c === "avisos") && (tipo === "aluno" || tipo === "professor")) return docs(col(c));
@@ -311,6 +368,29 @@ async function conectar(carregar) {
   };
   if (tipo === "direcao") {
     db.contas = async () => (await col("usuarios").get()).docs.map((d) => ({ ...d.data(), uid: d.id }));
+    db.alterarAcessoCantina = async (uid, habilitar) => {
+      const referencia = col("usuarios").doc(uid);
+      const documento = await referencia.get();
+      if (!documento.exists) throw new Error("Essa conta não foi encontrada.");
+      const perfilConta = documento.data();
+      const tiposRestauraveis = ["visitante", "aluno", "professor"];
+      if (habilitar) {
+        if (perfilConta.tipo === "cantina") return;
+        if (!tiposRestauraveis.includes(perfilConta.tipo)) {
+          throw new Error("Só é possível conceder acesso a contas de visitante, aluno ou professor.");
+        }
+        await referencia.update({ tipo: "cantina", tipoAntesCantina: perfilConta.tipo });
+        return;
+      }
+      if (perfilConta.tipo !== "cantina") return;
+      const tipoAnterior = tiposRestauraveis.includes(perfilConta.tipoAntesCantina)
+        ? perfilConta.tipoAntesCantina
+        : "visitante";
+      await referencia.update({
+        tipo: tipoAnterior,
+        tipoAntesCantina: firebase.firestore.FieldValue.delete(),
+      });
+    };
     await sincronizar();
   }
 

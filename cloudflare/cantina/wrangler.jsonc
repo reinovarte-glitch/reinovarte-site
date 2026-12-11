@@ -1,0 +1,16 @@
+{
+  "name": "reinovarte-cantina",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-11",
+  "vars": {
+    "FIREBASE_PROJECT_ID": "reinovarte",
+    "SITE_URL": "https://reinovarte-glitch.github.io/reinovarte-site"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "reinovarte-cantina",
+      "database_id": "863c67f0-2e23-4f40-a223-17d672e5a128"
+    }
+  ]
+}
