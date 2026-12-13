@@ -85,11 +85,12 @@ async function exigirConta(request, env) {
   const perfil = await resposta.json().catch(() => null);
   const tipo = perfil?.fields?.tipo?.stringValue;
   if (!tipo) throw new ApiError(403, "Sua conta ainda não tem um perfil válido no portal.");
-  return { uid, token, tipo };
+  const acessoCantina = perfil.fields.acessoCantina?.booleanValue === true;
+  return { uid, token, tipo, acessoCantina };
 }
 
 function exigirEquipeCantina(conta) {
-  if (!["direcao", "cantina"].includes(conta.tipo)) {
+  if (!conta.acessoCantina && !["direcao", "cantina"].includes(conta.tipo)) {
     throw new ApiError(403, "Apenas a equipe da Cantina pode acessar esta área.");
   }
 }
@@ -136,23 +137,30 @@ async function carregarProdutos(env, token) {
     const preco = Number(valorFirestore(campos.preco));
     const descontoAluno = Number(valorFirestore(campos.descontoAluno) ?? 0);
     const descricao = valorFirestore(campos.descricao) ?? "";
+    const etapa = valorFirestore(campos.etapa) ?? "";
+    const precoAluno = valorFirestore(campos.precoAluno);
+    if (precoAluno !== undefined && !(Number.isFinite(Number(precoAluno)) && Number(precoAluno) >= 0)) {
+      throw new ApiError(503, "Um produto cadastrado na Cantina está inválido. Avise a Direção.");
+    }
     if (!Number.isSafeInteger(id) || id < 1
       || typeof nome !== "string" || nome.trim().length < 2 || nome.length > 100
-      || !Number.isFinite(preco) || preco <= 0
+      || !Number.isFinite(preco) || preco < 0 || (preco === 0 && !["molho", "proteina"].includes(etapa))
       || !Number.isInteger(descontoAluno) || descontoAluno < 0 || descontoAluno > 100
       || typeof descricao !== "string" || descricao.length > 1000) {
       throw new ApiError(503, "Um produto cadastrado na Cantina está inválido. Avise a Direção.");
     }
     const precoCentavos = Math.round(preco * 100);
-    if (!Number.isSafeInteger(precoCentavos) || precoCentavos < 1) {
+    if (!Number.isSafeInteger(precoCentavos) || (precoCentavos < 1 && preco !== 0)) {
       throw new ApiError(503, `O produto "${nome}" precisa ter um preço de pelo menos R$ 0,01.`);
     }
     return {
       id,
       nome: nome.trim(),
       descricao: descricao.trim(),
+      etapa,
       precoCentavos,
       descontoAluno,
+      precoAlunoCentavos: precoAluno === undefined ? undefined : Math.round(Number(precoAluno) * 100),
       ativo: valorFirestore(campos.ativo) !== false && valorFirestore(campos.ativo) !== "Não",
     };
   }).filter((produto) => produto.ativo);
@@ -270,11 +278,20 @@ async function criarPedido(request, env, conta) {
   const itens = dados.itens.map((item) => {
     const produto = porId.get(item.produtoId);
     if (!produto) throw new ApiError(400, "Um produto do pedido não está mais disponível.");
-    const descontoPercentual = conta.tipo === "aluno" ? produto.descontoAluno : 0;
+    const ehAluno = conta.tipo === "aluno";
     const precoUnitarioCentavos = produto.precoCentavos;
-    const precoComDescontoCentavos = Number(
-      (BigInt(precoUnitarioCentavos) * BigInt(100 - descontoPercentual) + 50n) / 100n,
-    );
+    let precoComDescontoCentavos = precoUnitarioCentavos;
+    let descontoPercentual = 0;
+    if (ehAluno && produto.precoAlunoCentavos === undefined) {
+      // produto ainda no formato antigo (desconto em %)
+      descontoPercentual = produto.descontoAluno;
+      precoComDescontoCentavos = Number(
+        (BigInt(precoUnitarioCentavos) * BigInt(100 - descontoPercentual) + 50n) / 100n,
+      );
+    } else if (ehAluno && produto.precoAlunoCentavos > 0 && produto.precoAlunoCentavos < precoUnitarioCentavos) {
+      precoComDescontoCentavos = produto.precoAlunoCentavos;
+      descontoPercentual = Math.round((precoUnitarioCentavos - precoComDescontoCentavos) * 100 / precoUnitarioCentavos);
+    }
     if (!Number.isSafeInteger(precoComDescontoCentavos * item.quantidade)) {
       throw new ApiError(400, "O valor do pedido excede o limite permitido.");
     }
@@ -288,6 +305,16 @@ async function criarPedido(request, env, conta) {
       totalCentavos: precoComDescontoCentavos * item.quantidade,
     };
   });
+  // cada massa pede pelo menos um molho e uma proteína
+  const porEtapa = { massa: 0, molho: 0, proteina: 0 };
+  for (const item of dados.itens) {
+    const { etapa } = porId.get(item.produtoId);
+    if (Object.hasOwn(porEtapa, etapa)) porEtapa[etapa] += item.quantidade;
+  }
+  const { massa, molho, proteina } = porEtapa;
+  if (molho < massa || proteina < massa || (!massa && (molho || proteina))) {
+    throw new ApiError(400, "No monte seu macarrão, escolha a massa, o molho e a proteína.");
+  }
   const id = crypto.randomUUID().replace(/-/g, "");
   const valorCentavos = itens.reduce((total, item) => total + item.totalCentavos, 0);
   const descontoCentavos = itens.reduce(
@@ -436,12 +463,27 @@ async function removerPedido(request, env) {
   return { pedidoId, removido: true };
 }
 
+async function marcarPronto(request, env) {
+  const dados = await lerJson(request);
+  const pedidoId = typeof dados?.pedidoId === "string" ? dados.pedidoId : "";
+  if (!/^[a-f0-9]{32}$/.test(pedidoId) || typeof dados.pronto !== "boolean") {
+    throw new ApiError(400, "Pedido inválido.");
+  }
+  // só vai para o preparo o que já foi pago ou será pago no balcão
+  const atualizado = await env.DB.prepare(
+    `UPDATE cantina_orders SET ready_at = ?
+     WHERE id = ? AND status IN ('pago', 'aguardando_pagamento_no_balcao')`,
+  ).bind(dados.pronto ? new Date().toISOString() : null, pedidoId).run();
+  if (!atualizado.meta.changes) throw new ApiError(409, "Este pedido não pode ser marcado.");
+  return { pedidoId, pronto: dados.pronto };
+}
+
 async function listarPedidos(env) {
   const resultado = await env.DB.prepare(
     `SELECT id, customer_name, observations, items_json, amount_cents, discount_cents,
-            method, status, created_at, paid_at, expires_at
+            method, status, created_at, paid_at, expires_at, ready_at
      FROM cantina_orders
-     ORDER BY created_at DESC LIMIT 100`,
+     ORDER BY created_at DESC LIMIT 500`,
   ).all();
   return (resultado.results || []).map((pedido) => ({
     ...pedido,
@@ -495,6 +537,7 @@ export default {
       "/api/cantina/cash/confirm",
       "/api/cantina/admin/orders",
       "/api/cantina/admin/orders/delete",
+      "/api/cantina/admin/orders/ready",
     ].includes(url.pathname)) {
       return jsonResponse(request, env, { error: "Rota não encontrada." }, 404);
     }
@@ -517,6 +560,10 @@ export default {
       if (url.pathname === "/api/cantina/admin/orders") {
         exigirEquipeCantina(conta);
         return jsonResponse(request, env, { pedidos: await listarPedidos(env) });
+      }
+      if (url.pathname === "/api/cantina/admin/orders/ready") {
+        exigirEquipeCantina(conta);
+        return jsonResponse(request, env, await marcarPronto(request, env));
       }
       if (url.pathname === "/api/cantina/admin/orders/delete") {
         exigirEquipeCantina(conta);

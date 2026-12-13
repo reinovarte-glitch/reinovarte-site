@@ -20,11 +20,11 @@
       <button class="menu-botao" aria-label="Abrir menu" aria-expanded="false">☰</button>
       <nav class="menu">
         <a href="index.html">Início</a>
-        <a href="ingressos.html">Ingressos</a>
         <a href="index.html#sobre">Sobre</a>
-        <a href="portfolio.html">Portfólio</a>
+        <a href="ingressos.html">Ingressos</a>
         <a href="cantina.html">Cantina</a>
-        ${portal ? `<a href="acervo.html">Acervo</a>` : ""}
+        <!--${portal ? `<a href="acervo.html">Acervo</a>` : ""}-->
+        <a href="portfolio.html">Portfólio</a>
         <a href="${logado ? "conta.html" : "login.html"}" class="menu-login" id="link-conta">${logado ? portal || "Minha conta" : "Login"}</a>
       </nav>
     </div>
@@ -33,6 +33,21 @@
   // destaca a página atual
   const pagina = location.pathname.split("/").pop() || "index.html";
   document.querySelector(`.menu a[href="${pagina}"]:not(.menu-login)`)?.setAttribute("aria-current", "page");
+
+  // App instalável (PWA)
+  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+    navigator.serviceWorker.register("sw.js").catch((e) => console.error("App:", e));
+  }
+  window.addEventListener("beforeinstallprompt", (evento) => {
+    evento.preventDefault();
+    document.querySelector(".menu-instalar")?.remove();
+    const instalar = document.createElement("button");
+    instalar.type = "button";
+    instalar.className = "menu-instalar";
+    instalar.textContent = "Instalar app";
+    instalar.addEventListener("click", async () => { await evento.prompt(); instalar.remove(); });
+    document.querySelector(".menu").append(instalar);
+  });
 
   // Menu do celular
   const botao = document.querySelector(".menu-botao"), menu = document.querySelector(".menu");

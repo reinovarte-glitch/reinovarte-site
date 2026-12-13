@@ -7,6 +7,8 @@ service cloud.firestore {
     function direcao() { return tipo() == 'direcao'; }
     function prof() { return tipo() == 'professor'; }
     function aluno() { return tipo() == 'aluno'; }
+    // "cantina" é um adicional da conta (o tipo antigo 'cantina' segue valendo até a migração)
+    function equipeCantina() { return logado() && (eu().get('acessoCantina', false) == true || eu().tipo == 'cantina'); }
     function mudou(campos) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(campos); }
 
     // tudo que não está liberado abaixo é negado; a Direção acessa tudo
@@ -86,7 +88,11 @@ service cloud.firestore {
     match /sessoes/{id}  { allow read: if true; }
     match /produtosCantina/{id} {
       allow read: if true;
-      allow write: if direcao() || tipo() == 'cantina';
+      allow write: if direcao() || equipeCantina();
+    }
+    match /categoriasCantina/{id} {
+      allow read: if true;
+      allow write: if direcao() || equipeCantina();
     }
     match /turmas/{id}   { allow read: if aluno() || prof(); }
 

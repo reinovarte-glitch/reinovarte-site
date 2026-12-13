@@ -17,7 +17,8 @@
    avisos     { id, cursoId (0 = instituição), data, texto }
    pagamentos { id, alunoId, descricao, valor, vencimento, status: "Rascunho"|"Pendente"|"Pago" }
    salarios   { id, docenteId, descricao, valor, vencimento, status }
-   produtosCantina { id, nome, foto, descricao, preco, descontoAluno }
+   produtosCantina { id, nome, foto, descricao, preco, precoAluno, categoriaId }
+   categoriasCantina { id, nome }
    eventos    { id, titulo, sinopse, preco, lugarMarcado: "Sim"|"Não", mapa: { version: 2, width, height, gridStep, snap, areas: [{ id, type: "room"|"stage", x, y, width, height }], seats: [{ id, x, y, size }] }, foto, fotosDivulgacao?: [imagens 16:9, até 3] }
    sessoes    { id, eventoId, data, inicio, fim }
    compras    { id, email, nome, eventoId, sessaoId, quantidade, assentos, valor, presenca: "Pendente"|"Confirmada" }
@@ -32,7 +33,7 @@ const DADOS_INICIAIS = {
   docentes: [], cursos: [], planos: [], materias: [], grade: [],
   alunos: [], cpfs: [], turmas: [], matriculas: [],
   avisos: [], pagamentos: [], salarios: [],
-  eventos: [], sessoes: [], compras: [], transacoes: [], produtosCantina: [],
+  eventos: [], sessoes: [], compras: [], transacoes: [], produtosCantina: [], categoriasCantina: [],
 };
 
 

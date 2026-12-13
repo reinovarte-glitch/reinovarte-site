@@ -26,8 +26,11 @@ const CANTINA_API_URL = "https://reinovarte-cantina.reinovarte.workers.dev";
   })));
 
   // enquanto os dados chegam, as áreas de conteúdo mostram um aviso em vez de ficarem em branco
-  document.querySelectorAll("#conta-conteudo, #lista-ingressos, #evento, #matricula, #lista-cursos")
+  document.querySelectorAll("#conta-conteudo, #lista-ingressos, #evento, #matricula, #lista-cursos, #cantina-carregando")
     .forEach((el) => { el.innerHTML = '<p class="vazio">Carregando…</p>'; });
+
+  // páginas como início e cantina pedem só as coleções que mostram
+  const colecoes = document.currentScript.dataset.colecoes?.split(",");
 
   // os scripts da página já são baixados agora (cache), mas só EXECUTAM depois que os dados chegarem
   depois.forEach((src) => {
@@ -37,24 +40,26 @@ const CANTINA_API_URL = "https://reinovarte-cantina.reinovarte.workers.dev";
   });
 
   try {
-    if (FIREBASE_CONFIG.apiKey) await conectar(carregarTodos);
+    if (FIREBASE_CONFIG.apiKey) await conectar(carregarTodos, colecoes);
   } catch (e) {
     console.error(e);
     alert("Não foi possível conectar ao banco de dados. Recarregue a página.");
     return;
   }
-  await carregarTodos(depois);
+  await carregarTodos(["js/avisos.js", ...depois]);
+  db.sincronizarEmSegundoPlano?.();
   // sem servidor de confirmação, não há pagamento online
   if (FIREBASE_CONFIG.apiKey) db.pagarTeste = window.pagar; // janela de pagamento fictício
   if (FIREBASE_CONFIG.apiKey) window.pagar = async () => { alert("Pagamento online ainda indisponível. Fale com a Direção."); return null; };
 })();
 
-async function conectar(carregar) {
+async function conectar(carregar, colecoes) {
+  const parcial = !!colecoes;
   const base = "https://www.gstatic.com/firebasejs/10.12.2/firebase-";
-  await carregar(["app", "auth", "firestore", "functions"].map((m) => `${base}${m}-compat.js`));
+  await carregar(["app", "auth", "firestore", ...(parcial ? [] : ["functions"])].map((m) => `${base}${m}-compat.js`));
   firebase.initializeApp(FIREBASE_CONFIG);
   const login = firebase.auth(), banco = firebase.firestore();
-  const funcoes = firebase.app().functions("us-central1");
+  const funcoes = parcial ? null : firebase.app().functions("us-central1");
   db.alterarEmailAluno = async (alunoId, email) => {
     await funcoes.httpsCallable("alterarEmailAluno")({ alunoId, email });
   };
@@ -112,10 +117,13 @@ async function conectar(carregar) {
   db.confirmarPagamentoDinheiroCantina = (pedidoId) =>
     chamarApiCantina("/api/cantina/cash/confirm", { pedidoId });
   db.listarPedidosCantina = () => consultarApiCantina("/api/cantina/admin/orders");
+  db.marcarPedidoProntoCantina = (pedidoId, pronto) =>
+    chamarApiCantina("/api/cantina/admin/orders/ready", { pedidoId, pronto });
   db.removerPedidoCantina = (pedidoId) =>
     chamarApiCantina("/api/cantina/admin/orders/delete", { pedidoId });
   const SESSAO = "reinovarte:sessao";
   const chaves = Object.keys(DADOS_INICIAIS).filter((c) => c !== "usuarios");
+  const PUBLICAS = ["docentes", "cursos", "planos", "materias", "grade", "eventos", "sessoes", "produtosCantina", "categoriasCantina"];
   const erroAoSalvar = (e) => { console.error(e); alert("Não foi possível salvar no banco de dados."); };
   const guardarSessao = (u) => localStorage.setItem(SESSAO, JSON.stringify(u));
 
@@ -158,7 +166,13 @@ async function conectar(carregar) {
   // um documento por registro; cada tipo de conta consulta só o que as regras liberam
   const atual = user ? await perfil(user) : null;
   const tipo = atual?.tipo, uid = user?.uid;
-  chaves.forEach((c) => localStorage.removeItem("reinovarte:" + c));
+  // visitantes reaproveitam o catálogo público por 5 min; quem edita sempre busca de novo
+  const equipe = tipo === "direcao" || tipo === "cantina" || atual?.acessoCantina === true;
+  const recente = (c) => parcial && !equipe && PUBLICAS.includes(c)
+    && localStorage.getItem("reinovarte:" + c) !== null
+    && Date.now() - Number(localStorage.getItem("reinovarte:t:" + c)) < 5 * 60 * 1000;
+  const buscar = (colecoes || chaves).filter((c) => !recente(c));
+  (parcial ? buscar : chaves).forEach((c) => localStorage.removeItem("reinovarte:" + c));
   const docs = async (q) => (await q.get()).docs.map((d) => d.data());
   const col = (c) => banco.collection(c);
   const guardar = (c, lista) => localStorage.setItem("reinovarte:" + c, JSON.stringify(lista.sort((x, y) => x.id - y.id)));
@@ -170,7 +184,7 @@ async function conectar(carregar) {
     const semNumero = (tipo === "aluno" && ["matriculas", "pagamentos"].includes(c) && !Number.isInteger(atual.alunoId))
       || (tipo === "professor" && ["salarios", "matriculas"].includes(c) && !Number.isInteger(atual.docenteId));
     if (semNumero) { console.warn(`usuarios/${uid}: falta alunoId/docenteId do tipo número`); return []; }
-    if (["docentes", "cursos", "planos", "materias", "grade", "eventos", "sessoes", "produtosCantina"].includes(c) || tipo === "direcao") return docs(col(c));
+    if (PUBLICAS.includes(c) || tipo === "direcao") return docs(col(c));
     if (!user) return [];
     if (c === "compras" || c === "transacoes") return docs(col(c).where("uid", "==", uid));
     if ((c === "turmas" || c === "avisos") && (tipo === "aluno" || tipo === "professor")) return docs(col(c));
@@ -192,13 +206,19 @@ async function conectar(carregar) {
     const emails = await docs(col("docentesEmails"));
     return lista.map((d) => ({ ...d, email: emails.find((e) => e.id === d.id)?.email || "" }));
   };
-  await Promise.all(chaves.map(async (c) => guardar(c, await consultar(c).catch((e) => {
-    console.error("Consulta recusada:", c, e.code, e.message);
-    return [];
-  }))));
+  await Promise.all(buscar.map(async (c) => {
+    try {
+      guardar(c, await consultar(c));
+      localStorage.setItem("reinovarte:t:" + c, Date.now());
+    } catch (e) {
+      console.error("Consulta recusada:", c, e.code, e.message);
+      localStorage.removeItem("reinovarte:t:" + c);
+      guardar(c, []);
+    }
+  }));
 
   // colegas: só nome e contatos. As matrículas deles são marcadores locais (id negativo), nunca gravados
-  if (tipo === "aluno" || tipo === "professor") {
+  if (!parcial && (tipo === "aluno" || tipo === "professor")) {
     const alunos = db.ler("alunos"), matriculas = db.ler("matriculas");
     // Matrículas ativas também recuperam turmas de perfis antigos sem a lista `turmas`.
     if (tipo === "aluno") turmasAluno = [...new Set([...turmasAluno, ...matriculas
@@ -243,6 +263,11 @@ async function conectar(carregar) {
         u = { ...u, tipo: "direcao", direcaoPorDocente: true };
       } else if (u.tipo === "direcao" && u.direcaoPorDocente && docente?.acessoDirecao !== "Sim") {
         u = { ...u, tipo: "professor", direcaoPorDocente: false };
+      }
+      // contas do modelo antigo (cargo "cantina") recuperam o tipo e ganham o adicional
+      if (u.tipo === "cantina") {
+        const { tipoAntesCantina, ...resto } = u;
+        u = { ...resto, tipo: ["aluno", "professor"].includes(tipoAntesCantina) ? tipoAntesCantina : "visitante", acessoCantina: true };
       }
       return { id: d.id, ref: d.ref, data: () => u };
     });
@@ -373,25 +398,16 @@ async function conectar(carregar) {
       const documento = await referencia.get();
       if (!documento.exists) throw new Error("Essa conta não foi encontrada.");
       const perfilConta = documento.data();
-      const tiposRestauraveis = ["visitante", "aluno", "professor"];
-      if (habilitar) {
-        if (perfilConta.tipo === "cantina") return;
-        if (!tiposRestauraveis.includes(perfilConta.tipo)) {
-          throw new Error("Só é possível conceder acesso a contas de visitante, aluno ou professor.");
-        }
-        await referencia.update({ tipo: "cantina", tipoAntesCantina: perfilConta.tipo });
-        return;
+      const excluir = firebase.firestore.FieldValue.delete();
+      const mudancas = { acessoCantina: habilitar ? true : excluir };
+      if (perfilConta.tipo === "cantina") {
+        mudancas.tipo = ["aluno", "professor"].includes(perfilConta.tipoAntesCantina) ? perfilConta.tipoAntesCantina : "visitante";
+        mudancas.tipoAntesCantina = excluir;
       }
-      if (perfilConta.tipo !== "cantina") return;
-      const tipoAnterior = tiposRestauraveis.includes(perfilConta.tipoAntesCantina)
-        ? perfilConta.tipoAntesCantina
-        : "visitante";
-      await referencia.update({
-        tipo: tipoAnterior,
-        tipoAntesCantina: firebase.firestore.FieldValue.delete(),
-      });
+      await referencia.update(mudancas);
     };
-    await sincronizar();
+    // a sincronização é pesada: roda depois que o portal já apareceu
+    if (!parcial) db.sincronizarEmSegundoPlano = () => sincronizar().catch(erroAoSalvar);
   }
 
   auth.entrar = async (email, senha) => {

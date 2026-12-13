@@ -16,8 +16,12 @@ CREATE TABLE IF NOT EXISTS cantina_orders (
   transaction_nsu TEXT,
   slug TEXT,
   capture_method TEXT,
-  paid_at TEXT
+  paid_at TEXT,
+  ready_at TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_cantina_orders_status_created
   ON cantina_orders(status, created_at);
+
+CREATE INDEX IF NOT EXISTS idx_cantina_orders_created
+  ON cantina_orders(created_at);

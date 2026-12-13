@@ -23,7 +23,7 @@ const conteudo = document.getElementById("conta-conteudo");
 const estado = {
   matriculaAluno: null, turmaProfessor: null, cursoGrade: 0,
   tipoPagamento: "alunos", busca: "", abertos: new Set(), turmaSelecionada: null, cursoSemTurmaSelecionado: null,
-  buscaDocente: "", buscaAlunos: "", ordenacaoAlunos: "matricula-asc", filtroPedidosCantina: "todos",
+  buscaDocente: "", buscaAlunos: "", ordenacaoAlunos: "matricula-asc",
 };
 
 
@@ -321,9 +321,9 @@ function materiasNoSemestre(m, sem, docenteId = 0) {
     ?? (m.materias?.length ? m.materias : doCurso.map((x) => x.id));
   const turma = db.ler("turmas").find((t) => t.id === m.turmaId);
   const ids = docenteId ? [...new Set([...idsBase,
-    ...Object.keys(m.professoresPorSemestre?.[sem] || {}).map(Number),
-    ...Object.keys(turma?.equipe?.[sem] || {}).map(Number),
-    ...Object.keys(turma?.professores?.[sem] || {}).map(Number),
+  ...Object.keys(m.professoresPorSemestre?.[sem] || {}).map(Number),
+  ...Object.keys(turma?.equipe?.[sem] || {}).map(Number),
+  ...Object.keys(turma?.professores?.[sem] || {}).map(Number),
   ])] : idsBase;
   const lista = doCurso.length ? doCurso.filter((x) => ids.includes(x.id)) : [{ id: 0, nome: "Curso completo" }];
   return docenteId ? lista.filter((x) => {
@@ -496,7 +496,7 @@ function professorDe(m, sem, matId) {
   const daTurma = professoresNaTurma(turma, sem, materia || { id: matId });
   const ids = new Set(db.ler("docentes").map((d) => Number(d.id)));
   const candidatos = [professorIndividualDoAluno(m, sem, matId), m.boletim?.[sem]?.[matId]?.docenteId,
-    ...(Array.isArray(daTurma) ? daTurma : [daTurma])];
+  ...(Array.isArray(daTurma) ? daTurma : [daTurma])];
   return candidatos.map(Number).find((id) => Number.isInteger(id) && id > 0 && ids.has(id)) || 0;
 }
 
@@ -509,8 +509,8 @@ function professoresDoSemestre(m, sem, matId, r) {
   const legado = turma?.professores?.[sem];
   const valor = Number.isInteger(individual) && individual > 0 && docentes.has(individual) ? [individual]
     : equipe && Object.prototype.hasOwnProperty.call(equipe, matId)
-    ? equipe[matId]
-    : legado && Object.prototype.hasOwnProperty.call(legado, matId) ? legado[matId] : [];
+      ? equipe[matId]
+      : legado && Object.prototype.hasOwnProperty.call(legado, matId) ? legado[matId] : [];
   const atribuidos = [...new Set((Array.isArray(valor) ? valor : [valor]).map(Number)
     .filter((id) => Number.isInteger(id) && id > 0 && docentes.has(id)))];
   const registrado = Number(r.docenteId);
@@ -633,8 +633,8 @@ function linksContato(c = {}) {
   const zap = (c.whatsapp || "").replace(/\D/g, "");
   const link = (url, texto) => `<a href="${escapar(url)}" target="_blank" rel="noopener">${texto}</a>`;
   return [insta && link("https://instagram.com/" + insta, "Instagram"),
-    zap && link("https://wa.me/" + (zap.length <= 11 ? "55" : "") + zap, "WhatsApp"),
-    /^https:\/\//.test(c.link || "") && link(c.link, "Outro link")].filter(Boolean).join(" · ");
+  zap && link("https://wa.me/" + (zap.length <= 11 ? "55" : "") + zap, "WhatsApp"),
+  /^https:\/\//.test(c.link || "") && link(c.link, "Outro link")].filter(Boolean).join(" · ");
 }
 
 function formContato() {
@@ -643,7 +643,7 @@ function formContato() {
   caixa.innerHTML = `<h2>Como seus colegas veem você</h2><p>Seu nome de exibição e os contatos preenchidos ficam visíveis aos colegas da turma. Tudo é opcional e salva automaticamente ao sair do campo; deixe em branco para usar seu nome cadastrado e ocultar um contato.</p>
     <label>Nome de exibição <input type="text" data-nome-exibicao maxlength="40" placeholder="${escapar(eu.nome)}" value="${escapar(eu.nomeExibicao || "")}"></label>
     ${[["instagram", "Instagram", "@seuusuario"], ["whatsapp", "WhatsApp", "(11) 90000-0000"], ["link", "Outro link", "https://"]].map(([k, r, ex]) =>
-      `<label>${r} <input type="text" data-contato="${k}"${k === "whatsapp" ? ' data-mascara="telefone" inputmode="tel"' : ""} placeholder="${ex}" value="${escapar(eu.contato?.[k] || "")}"></label>`).join("")}`;
+    `<label>${r} <input type="text" data-contato="${k}"${k === "whatsapp" ? ' data-mascara="telefone" inputmode="tel"' : ""} placeholder="${ex}" value="${escapar(eu.contato?.[k] || "")}"></label>`).join("")}`;
   aplicarMascaras(caixa);
   caixa.addEventListener("change", (e) => {
     if (!e.target.matches("[data-contato], [data-nome-exibicao]")) return;
@@ -699,7 +699,8 @@ const CAMPOS = {
 
 const ABAS = [
   /* ---------- Minha conta (todos) ---------- */
-  { id: "eventos", grupo: "Minha conta", titulo: "Eventos", tipos: ["visitante", "aluno", "professor", "direcao"], abrir() {
+  {
+    id: "eventos", grupo: "Minha conta", titulo: "Eventos", tipos: ["visitante", "aluno", "professor", "direcao"], abrir() {
       const sessoes = db.ler("sessoes"), eventos = db.ler("eventos");
       const minhas = db.ler("compras").filter((c) => c.email === usuario.email).map((c) => ({
         ...c, sessao: sessoes.find((s) => s.id === c.sessaoId), evento: eventos.find((e) => e.id === c.eventoId),
@@ -722,19 +723,25 @@ const ABAS = [
       aba("Meus eventos",
         colapsavel("ev-futuros", `Próximos (${futuros.length})`, [cards(futuros), `<a href="ingressos.html" class="botao botao-destaque">Ver eventos à venda</a>`], true),
         colapsavel("ev-passados", `Já foram (${passados.length})`, cards(passados), true));
-  } },
+    }
+  },
 
-  { id: "pagamentos", grupo: "Minha conta", titulo: "Pagamentos", tipos: ["visitante", "aluno", "professor", "direcao"], abrir() {
+  {
+    id: "transacoes", grupo: "Minha conta", titulo: "Transações", tipos: ["visitante", "aluno", "professor", "direcao"], abrir() {
       const minhas = db.ler("transacoes").filter((t) => t.email === usuario.email);
-      aba("Pagamentos realizados",
-        `<p>${minhas.length} pagamento(s), total de ${formatar.dinheiro(minhas.reduce((s, t) => s + t.valor, 0))}.</p>`,
-        tabela({ chave: "transacoes", filtro: (t) => t.email === usuario.email, ordenar: (a, b) => b.data.localeCompare(a.data),
+      aba("Transações realizadas",
+        `<p>${minhas.length} transação(ões), total de ${formatar.dinheiro(minhas.reduce((s, t) => s + t.valor, 0))}.</p>`,
+        tabela({
+          chave: "transacoes", filtro: (t) => t.email === usuario.email, ordenar: (a, b) => b.data.localeCompare(a.data),
           campos: [["data", "Data", "date"], ["descricao", "Descrição"], ["forma", "Forma"], ["valor", "Valor", "dinheiro"]],
-          textoVazio: "Você ainda não fez nenhum pagamento." }));
-  } },
+          textoVazio: "Você ainda não fez nenhuma transação."
+        }));
+    }
+  },
 
   /* ---------- Portal do Aluno ---------- */
-  { id: "curso", grupo: "Portal do Aluno", titulo: "Meus cursos", tipos: ["aluno"], abrir() {
+  {
+    id: "curso", grupo: "Portal do Aluno", titulo: "Meus cursos", tipos: ["aluno"], abrir() {
       const planos = db.ler("planos"), sem = semestreAtual();
       const cards = todasMatriculas().map((m) => {
         const ativa = m.status === "Ativa";
@@ -766,32 +773,38 @@ const ABAS = [
         return el;
       });
       aba("Meus cursos", cards.length ? cards : semMatricula());
-  } },
+    }
+  },
 
-  { id: "colegas", grupo: "Portal do Aluno", titulo: "Minha turma", tipos: ["aluno"], abrir() {
+  {
+    id: "colegas", grupo: "Portal do Aluno", titulo: "Minha turma", tipos: ["aluno"], abrir() {
       const alunos = db.ler("alunos"), matriculas = db.ler("matriculas");
       const turmas = [...new Map(minhasMatriculas().filter((m) => Number(m.turmaId))
         .map((m) => [Number(m.turmaId), m])).values()].map((m) => `<section class="cartao-turma">
         <h2>${escapar(nomeDe("curso", m.cursoId))} <span>${escapar(nomeDe("turma", m.turmaId))}</span></h2>
         <ul class="lista-colegas">${[...new Map(matriculas.filter((x) => Number(x.turmaId) === Number(m.turmaId) && x.status === "Ativa")
           .map((x) => [Number(x.alunoId), x])).values()].sort(porNomeAluno).map((x) => {
-          const colega = alunos.find((a) => a.id === x.alunoId);
-          return `<li><strong data-nome-aluno="${x.alunoId}">${escapar(nomeExibicaoAluno(x.alunoId))}</strong>
+            const colega = alunos.find((a) => a.id === x.alunoId);
+            return `<li><strong data-nome-aluno="${x.alunoId}">${escapar(nomeExibicaoAluno(x.alunoId))}</strong>
             <span class="colega-contatos">${linksContato(colega?.contato) || "<span class='sem-contato'>Sem contato compartilhado</span>"}</span></li>`;
-        }).join("")}</ul>
+          }).join("")}</ul>
       </section>`);
       aba("Minha turma", turmas.length ? turmas : "<p>Você ainda não está em uma turma.</p>", alunoLogado() && formContato());
-  } },
+    }
+  },
 
-  { id: "grade", grupo: "Portal do Aluno", titulo: "Grade horária", tipos: ["aluno"], abrir() {
+  {
+    id: "grade", grupo: "Portal do Aluno", titulo: "Grade horária", tipos: ["aluno"], abrir() {
       const opcoes = minhasMatriculas().map((m) => [m.id, nomeDe("curso", m.cursoId)]);
       if (!opcoes.length) return aba("Grade horária", semMatricula());
       estado.matriculaAluno = valorValido(estado.matriculaAluno, opcoes);
       const m = minhasMatriculas().find((x) => x.id === estado.matriculaAluno);
       aba("Grade horária", dropdown("Curso", opcoes, m.id, (v) => (estado.matriculaAluno = v)), gradeSemanal(aulasDaMatricula(m)));
-  } },
+    }
+  },
 
-  { id: "notas", grupo: "Portal do Aluno", titulo: "Boletim", tipos: ["aluno"], abrir() {
+  {
+    id: "notas", grupo: "Portal do Aluno", titulo: "Boletim", tipos: ["aluno"], abrir() {
       const opcoes = todasMatriculas().map((m) => [m.id, nomeDe("curso", m.cursoId)]);
       if (!opcoes.length) return aba("Boletim", semMatricula());
       estado.matriculaAluno = valorValido(estado.matriculaAluno, opcoes);
@@ -804,9 +817,11 @@ const ABAS = [
           caixa.innerHTML = htmlBoletim(m);
           return [caixa, botao("Imprimir / PDF", () => imprimirBoletim(m))];
         })());
-  } },
+    }
+  },
 
-  { id: "avisos-aluno", grupo: "Portal do Aluno", titulo: "Avisos", tipos: ["aluno"], abrir() {
+  {
+    id: "avisos-aluno", grupo: "Portal do Aluno", titulo: "Avisos", tipos: ["aluno"], abrir() {
       const meusCursos = minhasMatriculas().map((m) => m.cursoId);
       const ordem = (a, b) => b.data.localeCompare(a.data);
       aba("Avisos",
@@ -814,18 +829,22 @@ const ABAS = [
         tabela({ chave: "avisos", campos: [["data", "Data", "date"], ["texto", "Aviso"]], filtro: (a) => a.cursoId === 0, ordenar: ordem }),
         "<h2>Dos professores</h2>",
         tabela({ chave: "avisos", campos: CAMPOS.avisos, filtro: (a) => meusCursos.includes(a.cursoId), ordenar: ordem }));
-  } },
+    }
+  },
 
-  { id: "mensalidades", grupo: "Portal do Aluno", titulo: "Mensalidades", tipos: ["aluno"], abrir() {
+  {
+    id: "mensalidades", grupo: "Portal do Aluno", titulo: "Mensalidades", tipos: ["aluno"], abrir() {
       const eu = alunoLogado();
       aba("Mensalidades", colunasPagamento({
         chave: "pagamentos", campos: CAMPOS.mensalidade, acoes: [acaoPagar("pagamentos", () => usuario.email)],
         filtro: (p) => p.alunoId === eu?.id && p.status !== "Rascunho",   // rascunhos ainda não foram enviados
       }));
-  } },
+    }
+  },
 
   /* ---------- Portal do Professor ---------- */
-  { id: "turmas", grupo: "Portal do Professor", titulo: "Minhas turmas", tipos: ["professor"], abrir() {
+  {
+    id: "turmas", grupo: "Portal do Professor", titulo: "Minhas turmas", tipos: ["professor"], abrir() {
       const meusCursos = cursosDoProfessor().map((c) => c.id);
       const turmas = db.ler("turmas"), matriculas = db.ler("matriculas"), materias = db.ler("materias");
       const opcoes = turmas.filter((t) => meusCursos.includes(t.cursoId) && (
@@ -848,25 +867,33 @@ const ABAS = [
           caixa.addEventListener("click", (e) => { const b = e.target.closest("[data-notas]"); if (b) modalNotas(Number(b.dataset.notas), usuario.docenteId); });
           return caixa;
         })());
-  } },
+    }
+  },
 
-  { id: "avisos-prof", grupo: "Portal do Professor", titulo: "Avisos", tipos: ["professor"], abrir() {
+  {
+    id: "avisos-prof", grupo: "Portal do Professor", titulo: "Avisos", tipos: ["professor"], abrir() {
       const meus = cursosDoProfessor().map((c) => c.id);
       aba("Avisos",
         "<h2>Das minhas turmas</h2>",
-        tabela({ chave: "avisos", campos: [["data", "Data", "date"], ["cursoId", "Turma", meus.map((id) => [id, nomeDe("curso", id)])], ["texto", "Aviso", "textarea"]],
+        tabela({
+          chave: "avisos", campos: [["data", "Data", "date"], ["cursoId", "Turma", meus.map((id) => [id, nomeDe("curso", id)])], ["texto", "Aviso", "textarea"]],
           editavel: true, excluir: true, filtro: (a) => meus.includes(a.cursoId),
-          novo: () => ({ cursoId: meus[0], data: hoje, texto: "" }) }),
+          novo: () => ({ cursoId: meus[0], data: hoje, texto: "" })
+        }),
         "<h2>Da instituição</h2>",
         tabela({ chave: "avisos", campos: [["data", "Data", "date"], ["texto", "Aviso"]], filtro: (a) => a.cursoId === 0 }));
-  } },
+    }
+  },
 
-  { id: "salarios", grupo: "Portal do Professor", titulo: "Salários", tipos: ["professor"], abrir() {
+  {
+    id: "salarios", grupo: "Portal do Professor", titulo: "Salários", tipos: ["professor"], abrir() {
       aba("Meus salários", colunasPagamento({ chave: "salarios", campos: CAMPOS.mensalidade, filtro: (p) => p.docenteId === usuario.docenteId }));
-  } },
+    }
+  },
 
   /* ---------- Direção ---------- */
-  { id: "dir-eventos", grupo: "Direção", titulo: "Ingressos e eventos", tipos: ["direcao"], abrir() {
+  {
+    id: "dir-eventos", grupo: "Direção", titulo: "Ingressos e eventos", tipos: ["direcao"], abrir() {
       const todasSessoes = db.ler("sessoes"), compras = db.ler("compras");
       const novoEvento = botao("Novo evento", () => {
         const eventos = db.ler("eventos"), sessoes = db.ler("sessoes");
@@ -897,27 +924,35 @@ const ABAS = [
         const opcoesSessao = todasSessoes.filter((s) => s.eventoId === ev.id).map((s) => [s.id, rotulo(s)]);
         return colapsavel("evento-" + ev.id, `${escapar(ev.titulo)} <span class="resumo">${vendidos} vendido(s) · ${confirmados} confirmado(s)</span>`, [
           ...(checkin ? [] : ["<h3>Dados do evento</h3>",
-          tabela({ chave: "eventos", cartoes: true, editavel: true, filtro: (e) => e.id === ev.id,
-            campos: [["foto", "Capa (16:9)", "foto:16/9"], ["titulo", "Título", "text"], ["sinopse", "Sinopse", "textarea"],
+            tabela({
+              chave: "eventos", cartoes: true, editavel: true, filtro: (e) => e.id === ev.id,
+              campos: [["foto", "Capa (16:9)", "foto:16/9"], ["titulo", "Título", "text"], ["sinopse", "Sinopse", "textarea"],
               ["preco", "Preço", "dinheiro"], ["lugarMarcado", "Lugar marcado?", ["Sim", "Não"]],
-              ...(ev.lugarMarcado === "Sim" ? [["mapa", "Mapa da sala", "mapa"]] : [])] }),
-          editorFotosDivulgacao(ev),
-          "<h3>Datas e horários</h3>",
-          tabela({ chave: "sessoes", editavel: true, excluir: true, filtro: (s) => s.eventoId === ev.id,
-            ordenar: (a, b) => a.data.localeCompare(b.data),
-            campos: [["data", "Data", "date"], ["inicio", "Início", "time"], ["fim", "Término", "time"]],
-            novo: () => ({ eventoId: ev.id, data: hoje, inicio: "20:00", fim: "22:00" }) }),
+              ...(ev.lugarMarcado === "Sim" ? [["mapa", "Mapa da sala", "mapa"]] : [])]
+            }),
+            editorFotosDivulgacao(ev),
+            "<h3>Datas e horários</h3>",
+            tabela({
+              chave: "sessoes", editavel: true, excluir: true, filtro: (s) => s.eventoId === ev.id,
+              ordenar: (a, b) => a.data.localeCompare(b.data),
+              campos: [["data", "Data", "date"], ["inicio", "Início", "time"], ["fim", "Término", "time"]],
+              novo: () => ({ eventoId: ev.id, data: hoje, inicio: "20:00", fim: "22:00" })
+            }),
           ]), ...(checkin ? ["<h3>Público</h3>",
-          tabela({ chave: "compras", editavel: true, excluir: true, filtro: (c) => c.eventoId === ev.id,
-            ordenar: (a, b) => a.nome.localeCompare(b.nome), textoVazio: "Nenhum ingresso vendido ainda.",
-            campos: [["nome", "Nome", "text", true], ["email", "E-mail", "text", true], ["sessaoId", "Sessão", opcoesSessao],
+            tabela({
+              chave: "compras", editavel: true, excluir: true, filtro: (c) => c.eventoId === ev.id,
+              ordenar: (a, b) => a.nome.localeCompare(b.nome), textoVazio: "Nenhum ingresso vendido ainda.",
+              campos: [["nome", "Nome", "text", true], ["email", "E-mail", "text", true], ["sessaoId", "Sessão", opcoesSessao],
               ...(ev.lugarMarcado === "Sim" ? [["assentos", "Assentos", "text"]] : [["quantidade", "Qtd.", "number"]]),
               ["presenca", "Presença", ["Pendente", "Confirmada"]]],
-            acoes: [{ rotulo: "Confirmar presença", quando: (c) => c.presenca !== "Confirmada", fazer(item) {
-              const lista = db.ler("compras");
-              lista.find((x) => x.id === item.id).presenca = "Confirmada";
-              db.salvar("compras", lista);
-            } }] }),
+              acoes: [{
+                rotulo: "Confirmar presença", quando: (c) => c.presenca !== "Confirmada", fazer(item) {
+                  const lista = db.ler("compras");
+                  lista.find((x) => x.id === item.id).presenca = "Confirmada";
+                  db.salvar("compras", lista);
+                }
+              }]
+            }),
           ] : [`<hr class="separador">`, botao("Remover evento", () => removerEvento(ev), "botao-texto botao-perigo")]),
         ]);
       });
@@ -926,88 +961,107 @@ const ABAS = [
         history.replaceState(null, "", "conta.html#dir-eventos");
         novoEvento.click();
       }
-  } },
+    }
+  },
 
-  { id: "dir-cantina", grupo: "Cantina", titulo: "Cantina", tipos: ["direcao", "cantina"], abrir() {
-      const painelPedidos = document.createElement("section");
-      painelPedidos.className = "cantina-pedidos-admin";
-      painelPedidos.innerHTML = `
-        <div class="cantina-pedidos-cabecalho">
-          <div><h2>Pedidos recentes</h2><p class="cantina-pedidos-status" role="status" aria-live="polite"></p></div>
-          <div class="cantina-pedidos-filtros" role="group" aria-label="Filtrar pedidos">
-            ${[["todos", "Todos"], ["pendentes", "Pendentes"], ["pagos", "Pagos"], ["falhas", "Falhas"]]
-              .map(([valor, rotulo]) => `<button type="button" class="botao botao-pequeno" data-filtro-pedidos="${valor}">${rotulo}</button>`).join("")}
-          </div>
-        </div>
-        <div class="cantina-pedidos-grade"></div>`;
-      const statusPedidos = painelPedidos.querySelector(".cantina-pedidos-status");
-      const gradePedidos = painelPedidos.querySelector(".cantina-pedidos-grade");
-      let pedidosCarregados = [];
+  {
+    id: "dir-cantina", grupo: "Cantina", titulo: "Pedidos", tipos: ["direcao", "cantina"], abrir() {
+      const painel = document.createElement("section");
+      painel.className = "cantina-pedidos-admin";
+      painel.innerHTML = `
+        <p class="cantina-pedidos-status" role="status" aria-live="polite">Carregando pedidos...</p>
+        <div class="cantina-lista"></div>`;
+      const statusPedidos = painel.querySelector(".cantina-pedidos-status");
+      const quadro = painel.querySelector(".cantina-lista");
+      // entra no preparo o que já foi pago ou será pago na retirada
+      const noPreparo = (p) => p.status === "pago" || p.status === "aguardando_pagamento_no_balcao";
+      const dia = (p) => new Date(p.created_at).toLocaleDateString("pt-BR");
+      const abertos = new Set();
 
-      const categoriaPedido = (pedido) => pedido.status === "pago" ? "pagos"
-        : pedido.status.startsWith("aguardando_") ? "pendentes" : "falhas";
-      const atualizarFiltros = () => {
-        painelPedidos.querySelectorAll("[data-filtro-pedidos]").forEach((botaoFiltro) => {
-          const ativo = botaoFiltro.dataset.filtroPedidos === estado.filtroPedidosCantina;
-          botaoFiltro.classList.toggle("ativo", ativo);
-          botaoFiltro.setAttribute("aria-pressed", String(ativo));
-        });
-      };
-      const desenharPedidos = () => {
-        atualizarFiltros();
-        const filtrados = estado.filtroPedidosCantina === "todos"
-          ? pedidosCarregados
-          : pedidosCarregados.filter((pedido) => categoriaPedido(pedido) === estado.filtroPedidosCantina);
-        statusPedidos.textContent = filtrados.length ? "" : "Nenhum pedido nesta categoria.";
-        gradePedidos.innerHTML = filtrados.map((pedido) => {
-          const categoria = categoriaPedido(pedido);
-          const statusTexto = categoria === "pagos" ? "Pago"
-            : categoria === "pendentes" ? "Pendente" : "Falha no checkout";
-          const itens = (pedido.items || []).map((item) =>
-            `<li>${item.quantidade} × ${escapar(item.nome)} — ${formatar.dinheiro(item.totalCentavos / 100)}</li>`).join("");
-          const forma = pedido.method === "gratuito" ? "Coberto pelo desconto"
-            : pedido.method === "dinheiro" ? "Dinheiro no balcão" : "Pix ou cartão";
-          const confirmar = pedido.method === "dinheiro" && pedido.status === "aguardando_pagamento_no_balcao"
-            ? `<button class="botao botao-pequeno" type="button" data-confirmar-pedido="${escapar(pedido.id)}">Confirmar dinheiro recebido</button>`
-            : "";
-          const validadeLink = Date.parse(pedido.expires_at || "");
-          const linkAtivo = pedido.method === "online" && pedido.status === "aguardando_pagamento"
-            && (!Number.isFinite(validadeLink) || validadeLink > Date.now());
-          const remover = `<button class="botao-texto botao-perigo" type="button" data-remover-pedido="${escapar(pedido.id)}" ${linkAtivo ? 'disabled title="Aguarde a validade do link de pagamento terminar."' : ""}>${linkAtivo ? "Link ativo" : "Remover pedido"}</button>`;
-          return `<article class="cantina-pedido-admin">
-            <div class="cantina-pedido-topo">
-              <span class="cantina-status-pedido ${categoria}">${statusTexto}</span>
-              <time datetime="${escapar(pedido.created_at)}">${new Date(pedido.created_at).toLocaleString("pt-BR")}</time>
-            </div>
+      const cartaoPedido = (pedido) => {
+        const itens = (pedido.items || []).map((item) =>
+          `<li><b>${item.quantidade}×</b> ${escapar(item.nome)}<span>${formatar.dinheiro(item.totalCentavos / 100)}</span></li>`).join("");
+        const forma = pedido.method === "gratuito" ? "Coberto pelo desconto"
+          : pedido.method === "dinheiro" ? "Dinheiro no balcão" : "Pix ou cartão";
+        const confirmar = pedido.method === "dinheiro" && pedido.status === "aguardando_pagamento_no_balcao"
+          ? `<button class="botao botao-pequeno" type="button" data-confirmar-pedido="${escapar(pedido.id)}">Confirmar dinheiro recebido</button>`
+          : "";
+        const validade = Date.parse(pedido.expires_at || "");
+        const linkAtivo = pedido.method === "online" && pedido.status === "aguardando_pagamento"
+          && (!Number.isFinite(validade) || validade > Date.now());
+        const preparo = noPreparo(pedido)
+          ? `<button class="botao botao-pequeno" type="button" data-pronto="${escapar(pedido.id)}" data-valor="${pedido.ready_at ? "" : "1"}">${pedido.ready_at ? "Voltar para o preparo" : "Marcar como pronto"}</button>`
+          : "";
+        const pagamento = pedido.status === "pago" ? "Pago"
+          : pedido.status.startsWith("aguardando_") ? "A receber" : "Falha no pagamento";
+        return `<article class="cantina-pedido-admin">
+          <div class="cantina-pedido-topo">
             <h3>${escapar(pedido.customer_name)}</h3>
-            <ul>${itens}</ul>
-            <p>${forma} · desconto: ${formatar.dinheiro(pedido.discount_cents / 100)}</p>
-            <strong>Total: ${formatar.dinheiro(pedido.amount_cents / 100)}</strong>
-            ${pedido.observations ? `<p>Observações: ${escapar(pedido.observations)}</p>` : ""}
-            <div class="cantina-pedido-acoes">
-              ${confirmar}
-              ${remover}
-            </div>
-          </article>`;
-        }).join("");
+            <time datetime="${escapar(pedido.created_at)}">${new Date(pedido.created_at).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</time>
+          </div>
+          <ul>${itens}</ul>
+          ${pedido.observations ? `<p class="cantina-obs">${escapar(pedido.observations)}</p>` : ""}
+          <p class="cantina-pedido-total"><span>${pagamento}, ${forma.toLowerCase()}</span><strong>${formatar.dinheiro(pedido.amount_cents / 100)}</strong></p>
+          <div class="cantina-pedido-acoes">
+            ${preparo}
+            ${confirmar}
+            <button class="botao-texto botao-perigo" type="button" data-remover-pedido="${escapar(pedido.id)}" ${linkAtivo ? 'disabled title="Aguarde a validade do link de pagamento terminar."' : ""}>${linkAtivo ? "Link ativo" : "Remover"}</button>
+          </div>
+        </article>`;
       };
 
-      const atualizarPedidos = async () => {
-        statusPedidos.textContent = "Carregando pedidos...";
-        try {
-          const resultado = await db.listarPedidosCantina();
-          pedidosCarregados = resultado.pedidos || [];
-          desenharPedidos();
-        } catch (erro) {
-          console.error("Pedidos da Cantina:", erro);
+      let ultimo = "";
+      const desenharPedidos = (pedidos, erro) => {
+        if (!painel.isConnected) return;
+        if (pedidos) {
+          statusPedidos.textContent = `Atualizado às ${new Date().toLocaleTimeString("pt-BR")}. A lista se renova sozinha.`;
+          const chave = new Date().toDateString() + JSON.stringify(pedidos);
+          if (chave === ultimo) return;
+          ultimo = chave;
+          const hoje = new Date().toLocaleDateString("pt-BR");
+          const deHoje = pedidos.filter((p) => dia(p) === hoje);
+          // a fila sai por ordem de chegada
+          const fila = deHoje.filter(noPreparo).reverse();
+          const coluna = (classe, titulo, lista) => `<section class="cantina-coluna ${classe}">
+              <h2>${titulo} <span>${lista.length}</span></h2>
+              ${lista.map(cartaoPedido).join("") || '<p class="vazio">Nenhum pedido.</p>'}
+            </section>`;
+          const gaveta = (chave, titulo, lista) => !lista.length ? "" : `<details data-gaveta="${chave}" ${abertos.has(chave) ? "open" : ""}>
+              <summary>${titulo} (${lista.length})</summary>
+              <div class="cantina-quadro">${lista.map(cartaoPedido).join("")}</div>
+            </details>`;
+          const anteriores = pedidos.filter((p) => dia(p) !== hoje);
+          const dias = [...new Set(anteriores.map(dia))];
+          quadro.innerHTML = `<div class="cantina-quadro">
+              ${coluna("preparo", "Pedidos sendo feitos", fila.filter((p) => !p.ready_at))}
+              ${coluna("prontos", "Pedidos prontos", fila.filter((p) => p.ready_at))}
+            </div>
+            ${gaveta("sem-pagamento", "Hoje: aguardando pagamento online ou com falha", deHoje.filter((p) => !noPreparo(p)))}
+            <h2>Pedidos anteriores</h2>
+            ${dias.map((d) => gaveta(d, d, anteriores.filter((p) => dia(p) === d))).join("") || '<p class="vazio">Nenhum pedido de outros dias.</p>'}`;
+        } else {
           statusPedidos.textContent = erro.message || "Não foi possível carregar os pedidos.";
         }
       };
-      painelPedidos.addEventListener("click", async (evento) => {
-        const botaoFiltro = evento.target.closest("[data-filtro-pedidos]");
-        if (botaoFiltro) {
-          estado.filtroPedidosCantina = botaoFiltro.dataset.filtroPedidos;
-          desenharPedidos();
+      window.desenharPedidosCantina = desenharPedidos;
+      const atualizarPedidos = () => window.cantinaAoVivo?.buscar();
+      // lembra quais dias estão abertos quando a lista se renova
+      painel.addEventListener("toggle", (e) => {
+        const chave = e.target.dataset?.gaveta;
+        if (chave) e.target.open ? abertos.add(chave) : abertos.delete(chave);
+      }, true);
+      painel.addEventListener("click", async (evento) => {
+        const botaoPronto = evento.target.closest("[data-pronto]");
+        if (botaoPronto) {
+          botaoPronto.disabled = true;
+          try {
+            await db.marcarPedidoProntoCantina(botaoPronto.dataset.pronto, botaoPronto.dataset.valor === "1");
+            await atualizarPedidos();
+          } catch (erro) {
+            console.error("Preparo do pedido da Cantina:", erro);
+            statusPedidos.textContent = erro.message || "Não foi possível marcar o pedido.";
+            botaoPronto.disabled = false;
+          }
           return;
         }
         const botaoConfirmar = evento.target.closest("[data-confirmar-pedido]");
@@ -1037,125 +1091,165 @@ const ABAS = [
           }
         }
       });
-      const botaoAtualizar = botao("Atualizar pedidos", atualizarPedidos);
-      const tabelaProdutos = tabela({
-          chave: "produtosCantina",
-          cartoes: true,
-          editavel: true,
-          excluir: true,
-          textoVazio: "Nenhum produto cadastrado. Adicione o primeiro produto.",
-          campos: [
-            ["foto", "Foto", "foto:1/1"],
-            ["nome", "Nome", "text"],
-            ["descricao", "Descrição", "textarea"],
-            ["preco", "Preço", "dinheiro"],
-            ["descontoAluno", "Desconto para alunos (%)", "number"],
-          ],
-          confirmarAlteracao(item, campo, valor) {
-            if (campo === "nome" && (String(valor).trim().length < 2 || String(valor).length > 100)) {
-              alert("O nome do produto precisa ter entre 2 e 100 caracteres.");
-              return false;
-            }
-            if (campo === "descricao" && String(valor).length > 1000) {
-              alert("A descrição pode ter no máximo 1.000 caracteres.");
-              return false;
-            }
-            if (campo === "preco" && (!Number.isFinite(Number(valor))
-              || !Number.isSafeInteger(Math.round(Number(valor) * 100))
-              || Math.round(Number(valor) * 100) < 1)) {
-              alert("O preço precisa ser de pelo menos R$ 0,01.");
-              return false;
-            }
-            if (campo === "descontoAluno"
-              && (!Number.isInteger(Number(valor)) || Number(valor) < 0 || Number(valor) > 100)) {
-              alert("Informe um desconto inteiro entre 0% e 100%.");
-              return false;
-            }
-            return true;
-          },
-          novo: () => ({ nome: "Novo produto", foto: "", descricao: "", preco: 0.01, descontoAluno: 0 }),
+      const acoes = [botao("Atualizar agora", atualizarPedidos)];
+      if ("Notification" in window && Notification.permission !== "granted") {
+        const ativar = botao("Ativar notificações", async () => {
+          if (await window.cantinaAoVivo?.ativar() === "granted") ativar.remove();
+          else alert("O navegador bloqueou as notificações. Libere nas configurações do site e tente de novo.");
         });
+        acoes.unshift(ativar);
+      }
+      aba("Pedidos", ...acoes, painel);
+      atualizarPedidos();
+    }
+  },
+
+  {
+    id: "cantina-cardapio", grupo: "Cantina", titulo: "Cardápio", tipos: ["direcao", "cantina"], abrir() {
+      const antigos = db.ler("produtosCantina");
+      const convertiveis = (p) => p.precoAluno === undefined && Number(p.descontoAluno || 0) < 100;
+      if (antigos.some(convertiveis)) {
+        db.salvar("produtosCantina", antigos.map((p) => {
+          if (!convertiveis(p)) return p;
+          const desconto = Number(p.descontoAluno || 0);
+          return { ...p, precoAluno: desconto > 0 ? Math.round(Number(p.preco) * (100 - desconto)) / 100 : 0 };
+        }));
+      }
+      const tabelaProdutos = tabela({
+        chave: "produtosCantina",
+        cartoes: true,
+        editavel: true,
+        excluir: true,
+        textoVazio: "Nenhum produto cadastrado. Adicione o primeiro produto.",
+        campos: [
+          ["foto", "Foto", "foto:1/1"],
+          ["nome", "Nome", "text"],
+          ["descricao", "Descrição", "textarea"],
+          ["preco", "Preço", "dinheiro"],
+          ["etapa", "Monte seu macarrão", [["", "Não faz parte"], ["massa", "Passo 1: massa"], ["molho", "Passo 2: molho"], ["proteina", "Passo 3: proteína"]]],
+          ["precoAluno", "Preço para aluno (0 = sem desconto)", "dinheiro"],
+          ["categoriaId", "Categoria", [[0, "Sem categoria"], ...db.ler("categoriasCantina").map((c) => [c.id, c.nome])]],
+        ],
+        confirmarAlteracao(item, campo, valor) {
+          if (campo === "nome" && (String(valor).trim().length < 2 || String(valor).length > 100)) {
+            alert("O nome do produto precisa ter entre 2 e 100 caracteres.");
+            return false;
+          }
+          if (campo === "descricao" && String(valor).length > 1000) {
+            alert("A descrição pode ter no máximo 1.000 caracteres.");
+            return false;
+          }
+          // molho e proteína podem estar inclusos no preço da massa (R$ 0,00)
+          const podeSerZero = (etapa) => etapa === "molho" || etapa === "proteina";
+          if (campo === "etapa" && !podeSerZero(valor) && !(Number(item.preco) > 0)) {
+            alert("Coloque um preço maior que zero antes de mudar este produto.");
+            return false;
+          }
+          if (campo === "preco" && !(podeSerZero(item.etapa) && Number(valor) === 0) && (!Number.isFinite(Number(valor))
+            || !Number.isSafeInteger(Math.round(Number(valor) * 100))
+            || Math.round(Number(valor) * 100) < 1)) {
+            alert("O preço precisa ser de pelo menos R$ 0,01.");
+            return false;
+          }
+          if (campo === "precoAluno"
+            && (!Number.isFinite(Number(valor)) || Number(valor) < 0 || Number(valor) > Number(item.preco))) {
+            alert("O preço para aluno não pode ser negativo nem maior que o preço normal.");
+            return false;
+          }
+          return true;
+        },
+        novo: () => ({ nome: "Novo produto", foto: "", descricao: "", preco: 0.01, precoAluno: 0, categoriaId: 0 }),
+      });
       tabelaProdutos.classList.add("cantina-admin-produtos");
 
-      const blocos = [
-        `<p>${usuario.tipo === "direcao"
-          ? "Gerencie pedidos, produtos, preços e descontos para alunos."
-          : "Confira os pedidos e mantenha o cardápio atualizado."}</p>`,
-      ];
+      // ao criar, renomear ou remover categoria, redesenha para atualizar as opções dos produtos
+      const nomesAtuais = () => JSON.stringify(db.ler("categoriasCantina"));
+      const nomesAntes = nomesAtuais();
+      const tabelaCategorias = tabela({
+        chave: "categoriasCantina",
+        editavel: true,
+        excluir: true,
+        textoVazio: "Nenhuma categoria ainda.",
+        campos: [["nome", "Nome da categoria", "text"]],
+        novo: () => ({ nome: "Nova categoria" }),
+        aoDesenhar: () => { if (nomesAtuais() !== nomesAntes) setTimeout(window.recarregar); },
+      });
+      tabelaCategorias.addEventListener("change", () => setTimeout(window.recarregar));
+      aba("Cardápio", "<h2>Categorias</h2>", tabelaCategorias, "<h2>Produtos</h2>", tabelaProdutos);
+    }
+  },
 
-      if (usuario.tipo === "direcao") {
-        const painelAcesso = document.createElement("section");
-        painelAcesso.className = "cantina-acessos";
-        painelAcesso.innerHTML = `
-          <h2>Acesso ao portal da Cantina</h2>
-          <p>Digite o e-mail de uma conta já cadastrada para conceder acesso exclusivo à Cantina.</p>
-          <form class="cantina-acesso-form">
-            <label for="cantina-acesso-email">E-mail da conta</label>
-            <input id="cantina-acesso-email" type="email" required>
-            <button class="botao botao-pequeno" type="submit">Conceder acesso</button>
-          </form>
-          <p class="cantina-acesso-status" role="status" aria-live="polite"></p>
-          <div class="cantina-acesso-lista"></div>`;
-        const formAcesso = painelAcesso.querySelector(".cantina-acesso-form");
-        const emailAcesso = painelAcesso.querySelector("#cantina-acesso-email");
-        const statusAcesso = painelAcesso.querySelector(".cantina-acesso-status");
-        const listaAcesso = painelAcesso.querySelector(".cantina-acesso-lista");
-        const atualizarAcessos = async () => {
-          try {
-            const contasCantina = (await db.contas()).filter((conta) => conta.tipo === "cantina");
-            listaAcesso.innerHTML = contasCantina.length
-              ? contasCantina.map((conta) => `<div class="cantina-acesso-item">
-                  <span><strong>${escapar(conta.nome || conta.email)}</strong><small>${escapar(conta.email || "")}</small></span>
-                  <button class="botao-texto botao-perigo" type="button" data-revogar-cantina="${escapar(conta.uid)}">Revogar</button>
-                </div>`).join("")
-              : "<p class='vazio'>Nenhuma conta da Cantina liberada.</p>";
-          } catch (erro) {
-            console.error("Contas da Cantina:", erro);
-            statusAcesso.textContent = erro.message || "Não foi possível carregar as contas.";
+  {
+    id: "cantina-acessos", grupo: "Cantina", titulo: "Acessos", tipos: ["direcao"], abrir() {
+      const painelAcesso = document.createElement("section");
+      painelAcesso.className = "cantina-acessos";
+      painelAcesso.innerHTML = `
+        <h2>Acesso ao portal da Cantina</h2>
+        <p>Digite o e-mail de uma conta já cadastrada para liberar a Cantina. A pessoa continua sendo aluno, professor etc.</p>
+        <form class="cantina-acesso-form">
+          <label for="cantina-acesso-email">E-mail da conta</label>
+          <input id="cantina-acesso-email" type="email" required>
+          <button class="botao botao-pequeno" type="submit">Conceder acesso</button>
+        </form>
+        <p class="cantina-acesso-status" role="status" aria-live="polite"></p>
+        <div class="cantina-acesso-lista"></div>`;
+      const formAcesso = painelAcesso.querySelector(".cantina-acesso-form");
+      const emailAcesso = painelAcesso.querySelector("#cantina-acesso-email");
+      const statusAcesso = painelAcesso.querySelector(".cantina-acesso-status");
+      const listaAcesso = painelAcesso.querySelector(".cantina-acesso-lista");
+      const atualizarAcessos = async () => {
+        try {
+          const contasCantina = (await db.contas()).filter((conta) => conta.acessoCantina || conta.tipo === "cantina");
+          listaAcesso.innerHTML = contasCantina.length
+            ? contasCantina.map((conta) => `<div class="cantina-acesso-item">
+                <span><strong>${escapar(conta.nome || conta.email)}</strong><small>${escapar(conta.email || "")}</small></span>
+                <button class="botao-texto botao-perigo" type="button" data-revogar-cantina="${escapar(conta.uid)}">Revogar</button>
+              </div>`).join("")
+            : "<p class='vazio'>Nenhuma conta da Cantina liberada.</p>";
+        } catch (erro) {
+          console.error("Contas da Cantina:", erro);
+          statusAcesso.textContent = erro.message || "Não foi possível carregar as contas.";
+        }
+      };
+      formAcesso.addEventListener("submit", async (evento) => {
+        evento.preventDefault();
+        const email = emailAcesso.value.trim().toLowerCase();
+        try {
+          const conta = (await db.contas()).find((item) => (item.email || "").toLowerCase() === email);
+          if (!conta) {
+            statusAcesso.textContent = "Essa conta ainda não está cadastrada. Peça para a pessoa criar a conta primeiro.";
+            return;
           }
-        };
-        formAcesso.addEventListener("submit", async (evento) => {
-          evento.preventDefault();
-          const email = emailAcesso.value.trim().toLowerCase();
-          try {
-            const conta = (await db.contas()).find((item) => (item.email || "").toLowerCase() === email);
-            if (!conta) {
-              statusAcesso.textContent = "Essa conta ainda não está cadastrada. Peça para a pessoa criar a conta primeiro.";
-              return;
-            }
-            await db.alterarAcessoCantina(conta.uid, true);
-            statusAcesso.textContent = `Acesso concedido a ${email}.`;
-            formAcesso.reset();
-            await atualizarAcessos();
-          } catch (erro) {
-            console.error("Concessão de acesso à Cantina:", erro);
-            statusAcesso.textContent = erro.message || "Não foi possível conceder o acesso.";
-          }
-        });
-        painelAcesso.addEventListener("click", async (evento) => {
-          const botaoRevogar = evento.target.closest("[data-revogar-cantina]");
-          if (!botaoRevogar || !confirm("Revogar o acesso ao portal da Cantina?")) return;
-          botaoRevogar.disabled = true;
-          try {
-            await db.alterarAcessoCantina(botaoRevogar.dataset.revogarCantina, false);
-            statusAcesso.textContent = "Acesso revogado.";
-            await atualizarAcessos();
-          } catch (erro) {
-            console.error("Revogação de acesso à Cantina:", erro);
-            statusAcesso.textContent = erro.message || "Não foi possível revogar o acesso.";
-            botaoRevogar.disabled = false;
-          }
-        });
-        blocos.push(painelAcesso);
-        atualizarAcessos();
-      }
+          await db.alterarAcessoCantina(conta.uid, true);
+          statusAcesso.textContent = `Acesso concedido a ${email}.`;
+          formAcesso.reset();
+          await atualizarAcessos();
+        } catch (erro) {
+          console.error("Concessão de acesso à Cantina:", erro);
+          statusAcesso.textContent = erro.message || "Não foi possível conceder o acesso.";
+        }
+      });
+      painelAcesso.addEventListener("click", async (evento) => {
+        const botaoRevogar = evento.target.closest("[data-revogar-cantina]");
+        if (!botaoRevogar || !confirm("Revogar o acesso ao portal da Cantina?")) return;
+        botaoRevogar.disabled = true;
+        try {
+          await db.alterarAcessoCantina(botaoRevogar.dataset.revogarCantina, false);
+          statusAcesso.textContent = "Acesso revogado.";
+          await atualizarAcessos();
+        } catch (erro) {
+          console.error("Revogação de acesso à Cantina:", erro);
+          statusAcesso.textContent = erro.message || "Não foi possível revogar o acesso.";
+          botaoRevogar.disabled = false;
+        }
+      });
+      aba("Acessos da Cantina", painelAcesso);
+      atualizarAcessos();
+    }
+  },
 
-      blocos.push(painelPedidos, botaoAtualizar, "<h2>Cardápio e preços</h2>", tabelaProdutos);
-      aba("Cantina", blocos);
-      atualizarPedidos();
-  } },
-
-  { id: "dir-cursos", grupo: "Direção", titulo: "Cursos e matérias", tipos: ["direcao"], abrir() {
+  {
+    id: "dir-cursos", grupo: "Direção", titulo: "Cursos e matérias", tipos: ["direcao"], abrir() {
       const novoCurso = botao("Novo curso", () => {
         const cursos = db.ler("cursos"), id = novoIdCurso();
         cursos.push({ id, nome: "Novo curso", descricao: "", horario: "", duracao: 6, duracaoUnidade: "mês" });
@@ -1174,24 +1268,30 @@ const ABAS = [
       };
       const blocos = db.ler("cursos").map((c) => {
         const card = colapsavel("curso-" + c.id, escapar(c.nome), [
-        // 1) dados principais
-        tabela({ chave: "cursos", cartoes: true, editavel: true, filtro: (x) => x.id === c.id,
-          campos: [["nome", "Título do curso", "text"], ["descricao", "Descrição", "textarea"], ["horario", "Horário", "text"],
+          // 1) dados principais
+          tabela({
+            chave: "cursos", cartoes: true, editavel: true, filtro: (x) => x.id === c.id,
+            campos: [["nome", "Título do curso", "text"], ["descricao", "Descrição", "textarea"], ["horario", "Horário", "text"],
             ["horasAula", "Horas por aula", "number"], ["duracao", "Duração", "number"],
-            ["duracaoUnidade", "Duração em", UNIDADES_DURACAO], ["oculto", "Ocultar da página inicial", "caixa"]] }),
-        '<h3 class="titulo-bloco">Matérias</h3>',
-        tabela({ chave: "materias", editavel: true, excluir: true, filtro: (m) => m.cursoId === c.id, textoVazio: "Nenhuma matéria cadastrada.",
-          campos: [["nome", "Nome", "text"], ["disponivel", "Disponível?", "caixa"],
+            ["duracaoUnidade", "Duração em", UNIDADES_DURACAO], ["oculto", "Ocultar da página inicial", "caixa"]]
+          }),
+          '<h3 class="titulo-bloco">Matérias</h3>',
+          tabela({
+            chave: "materias", editavel: true, excluir: true, filtro: (m) => m.cursoId === c.id, textoVazio: "Nenhuma matéria cadastrada.",
+            campos: [["nome", "Nome", "text"], ["disponivel", "Disponível?", "caixa"],
             ["horasAula", "HPA", "number", false, null, "Horas por aula"]],
-          novo: () => ({ cursoId: c.id, nome: "Nova matéria", disponivel: "Sim", horasAula: "" }) }),
-        '<h3 class="titulo-bloco">Modalidades (opcional)</h3>',
-        "<p class='dica'>Nº de matérias = quantas o aluno escolhe nessa modalidade (0 = sem limite).</p>",
-        tabela({ chave: "planos", cartoes: true, editavel: true, excluir: true, filtro: (p) => p.cursoId === c.id,
-          campos: [["nome", "Modalidade", "text"], ["valor", "Valor", "dinheiro"], ["unidade", "Cobrança", [["mês", "mês"], ["parcela", "parcela"], ["", "—"]]],
+            novo: () => ({ cursoId: c.id, nome: "Nova matéria", disponivel: "Sim", horasAula: "" })
+          }),
+          '<h3 class="titulo-bloco">Modalidades (opcional)</h3>',
+          "<p class='dica'>Nº de matérias = quantas o aluno escolhe nessa modalidade (0 = sem limite).</p>",
+          tabela({
+            chave: "planos", cartoes: true, editavel: true, excluir: true, filtro: (p) => p.cursoId === c.id,
+            campos: [["nome", "Modalidade", "text"], ["valor", "Valor", "dinheiro"], ["unidade", "Cobrança", [["mês", "mês"], ["parcela", "parcela"], ["", "—"]]],
             ["parcelas", "Nº de parcelas", "integer"], ["materias", "Nº de matérias", "number"]],
-          novo: () => ({ cursoId: c.id, nome: "Nova modalidade", valor: 0, unidade: "mês", parcelas: 1, materias: 1 }) }),
-        `<hr class="separador">`,
-        botao("Remover curso", () => removerCurso(c), "botao-texto botao-perigo"),
+            novo: () => ({ cursoId: c.id, nome: "Nova modalidade", valor: 0, unidade: "mês", parcelas: 1, materias: 1 })
+          }),
+          `<hr class="separador">`,
+          botao("Remover curso", () => removerCurso(c), "botao-texto botao-perigo"),
         ]);
         const corpo = card.querySelector(".colapsavel-corpo");
         const [dados, , materiasLista, , modalidadesDica, modalidadesLista, , remover] = [...corpo.children];
@@ -1234,9 +1334,11 @@ const ABAS = [
         return card;
       });
       aba("Cursos e matérias", novoCurso, avisoOrfaos(), blocos.length ? blocos : `<p class="vazio">Nenhum curso cadastrado. Use “Novo curso”.</p>`);
-  } },
+    }
+  },
 
-  { id: "dir-docentes", grupo: "Direção", titulo: "Docentes", tipos: ["direcao"], abrir() {
+  {
+    id: "dir-docentes", grupo: "Direção", titulo: "Docentes", tipos: ["direcao"], abrir() {
       const docentesAtuais = ordenarDocentes(db.ler("docentes"));
       const indiceInicial = new Map(docentesAtuais.map((d, i) => [d.id, i]));
       const ordemDe = (d) => d.ordem !== undefined && d.ordem !== null && d.ordem !== ""
@@ -1260,20 +1362,24 @@ const ABAS = [
       ligarBuscaLinhas(busca);
 
       aba("Docentes", busca, "<p class='dica'>Arraste as linhas para ordenar o carrossel inicial. Isso não altera as matérias ou cursos lecionados.</p>",
-        tabela({ chave: "docentes", editavel: true, excluir: true,
-        buscaDe: (d) => `${d.nome} ${d.area}`, textoVazio: "Nenhum docente cadastrado.",
-        ordenar: (a, b) => ordemDe(a) - ordemDe(b), aoReordenar: reordenarDocentes,
-        confirmarAlteracao: (docente, campo, valor) => campo !== "acessoDirecao" || confirm(
-          valor === "Sim"
-            ? `Autorizar ${docente.nome} como Direção? Esta conta terá acesso administrativo completo.`
-            : `Revogar o acesso à Direção de ${docente.nome}?`
-        ),
-        campos: [["foto", "Foto", "foto:5/7"], ["nome", "Nome", "text"], ["email", "E-mail de acesso", "text"], ["acessoDirecao", "Autorizar como Direção", "caixa"], ["area", "Área", "text"], ["rede", "Rede social (link)", "text"], ["oculto", "Ocultar da página inicial", "caixa"]],
-        novo: () => ({ nome: "Novo docente", area: "", foto: "img/docente.jpg", rede: "", ordem: proximaOrdem(), acessoDirecao: "Não" }) }));
+        tabela({
+          chave: "docentes", editavel: true, excluir: true,
+          buscaDe: (d) => `${d.nome} ${d.area}`, textoVazio: "Nenhum docente cadastrado.",
+          ordenar: (a, b) => ordemDe(a) - ordemDe(b), aoReordenar: reordenarDocentes,
+          confirmarAlteracao: (docente, campo, valor) => campo !== "acessoDirecao" || confirm(
+            valor === "Sim"
+              ? `Autorizar ${docente.nome} como Direção? Esta conta terá acesso administrativo completo.`
+              : `Revogar o acesso à Direção de ${docente.nome}?`
+          ),
+          campos: [["foto", "Foto", "foto:5/7"], ["nome", "Nome", "text"], ["email", "E-mail de acesso", "text"], ["acessoDirecao", "Autorizar como Direção", "caixa"], ["area", "Área", "text"], ["rede", "Rede social (link)", "text"], ["oculto", "Ocultar da página inicial", "caixa"]],
+          novo: () => ({ nome: "Novo docente", area: "", foto: "img/docente.jpg", rede: "", ordem: proximaOrdem(), acessoDirecao: "Não" })
+        }));
       busca.dispatchEvent(new Event("input"));
-  } },
+    }
+  },
 
-  { id: "dir-grade", grupo: "Direção", titulo: "Grade horária", tipos: ["direcao"], abrir() {
+  {
+    id: "dir-grade", grupo: "Direção", titulo: "Grade horária", tipos: ["direcao"], abrir() {
       const cursos = db.ler("cursos");
       const opcoes = [[0, "Todos os cursos"], ...cursos.map((c) => [c.id, c.nome])];
       estado.cursoGrade = valorValido(estado.cursoGrade, opcoes);
@@ -1289,9 +1395,11 @@ const ABAS = [
           aoAula: (aula) => modalAula({ aula }),
           aoMover: (aula, dia, hora) => moverAula(aula, dia, hora),
         }));
-  } },
+    }
+  },
 
-  { id: "dir-turmas", grupo: "Direção", titulo: "Turmas", tipos: ["direcao"], abrir() {
+  {
+    id: "dir-turmas", grupo: "Direção", titulo: "Turmas", tipos: ["direcao"], abrir() {
       if (estado.turmaSelecionada) {
         const turma = db.ler("turmas").find((t) => t.id === estado.turmaSelecionada);
         if (turma) {
@@ -1336,9 +1444,11 @@ const ABAS = [
       busca.addEventListener("input", () => { estado.busca = busca.value; desenharCorpo(); });
       aba("Turmas", busca, corpo);
       desenharCorpo();
-  } },
+    }
+  },
 
-  { id: "dir-alunos", grupo: "Direção", titulo: "Cadastro de alunos", tipos: ["direcao"], abrir() {
+  {
+    id: "dir-alunos", grupo: "Direção", titulo: "Cadastro de alunos", tipos: ["direcao"], abrir() {
       const busca = document.createElement("input");
       busca.type = "search"; busca.className = "busca"; busca.placeholder = "Buscar aluno pelo nome…";
       busca.value = estado.buscaAlunos;
@@ -1363,14 +1473,16 @@ const ABAS = [
         return crescente ? comparar : -comparar;
       };
       carregarRascunho();
-      const cadastro = tabela({ chave: "rascunho", editavel: true, excluir: true, ordenar: compararAlunos,
+      const cadastro = tabela({
+        chave: "rascunho", editavel: true, excluir: true, ordenar: compararAlunos,
         campos: [["numero", "Matrícula", "text"], ["nome", "Nome", "text"], ["cpf", "CPF", "text"], ["email", "E-mail de acesso", "email"], ["telefone", "Telefone", "text"]],
         novo: () => ({ nome: "Novo aluno", email: "", telefone: "" }),
         aoExcluir(aluno) {
           const vinculado = db.ler("matriculas").some((m) => m.alunoId === aluno.id) || db.ler("pagamentos").some((p) => p.alunoId === aluno.id);
           if (vinculado) alert(`${aluno.nome} tem matrícula ou cobrança. Remova esses vínculos antes de apagar o cadastro.`);
           return !vinculado;
-        } });
+        }
+      });
       aba("Cadastro de alunos",
         statusSalvamento, barra, cadastro);
       conteudo.append(botao("Apagar todos os alunos", () => {
@@ -1382,9 +1494,11 @@ const ABAS = [
           ["alunos", "matriculas", "pagamentos"]);
       }, "botao-texto botao-perigo"));
       busca.dispatchEvent(new Event("input"));
-  } },
+    }
+  },
 
-  { id: "dir-pagamentos", grupo: "Direção", titulo: "Pagamentos", tipos: ["direcao"], abrir() {
+  {
+    id: "dir-pagamentos", grupo: "Direção", titulo: "Pagamentos", tipos: ["direcao"], abrir() {
       const deAlunos = estado.tipoPagamento === "alunos";
       const seletor = dropdown("Mostrar", [["alunos", "Cobranças dos alunos"], ["professores", "Salários (instituição → professores)"]],
         estado.tipoPagamento, (v) => (estado.tipoPagamento = v));
@@ -1397,7 +1511,8 @@ const ABAS = [
             const d = db.ler("docentes")[0];
             if (!d) { alert("Cadastre um docente antes (aba “Docentes”)."); return null; }
             return { docenteId: d.id, descricao: "Salário", valor: 0, vencimento: hoje, status: "Pendente" };
-          } }));
+          }
+        }));
       }
       aba("Pagamentos", seletor, limpar("Apagar todas as cobranças", "Apagar TODAS as cobranças dos alunos?", ["pagamentos"]),
         "<p class='dica'>Crie a cobrança e use “Enviar ao aluno”: ela aparece no portal do aluno, que paga por lá. Rascunhos só você vê.</p>",
@@ -1409,24 +1524,30 @@ const ABAS = [
             const a = db.ler("alunos")[0];
             if (!a) { alert("Cadastre um aluno antes (aba “Cadastro de alunos”)."); return null; }
             return { alunoId: a.id, descricao: "Mensalidade", valor: 0, vencimento: hoje, status: "Rascunho" };
-          } }));
-  } },
+          }
+        }));
+    }
+  },
 
-  { id: "dir-avisos", grupo: "Direção", titulo: "Avisos", tipos: ["direcao"], abrir() {
+  {
+    id: "dir-avisos", grupo: "Direção", titulo: "Avisos", tipos: ["direcao"], abrir() {
       const ordem = (a, b) => b.data.localeCompare(a.data);
       aba("Avisos",
         "<h2>Da instituição</h2>",
-        tabela({ chave: "avisos", campos: [["data", "Data", "date"], ["texto", "Aviso", "textarea"]], editavel: true, excluir: true,
-          filtro: (a) => a.cursoId === 0, ordenar: ordem, novo: () => ({ cursoId: 0, data: hoje, texto: "" }) }),
+        tabela({
+          chave: "avisos", campos: [["data", "Data", "date"], ["texto", "Aviso", "textarea"]], editavel: true, excluir: true,
+          filtro: (a) => a.cursoId === 0, ordenar: ordem, novo: () => ({ cursoId: 0, data: hoje, texto: "" })
+        }),
         "<h2>Dos professores</h2>",
         tabela({ chave: "avisos", campos: CAMPOS.avisos, editavel: true, excluir: true, filtro: (a) => a.cursoId !== 0, ordenar: ordem }));
-  } },
+    }
+  },
 ];
 
 /* ===== Ajudantes da Direção: cursos ===== */
 // Tudo que "pertence" a um curso (guarda cursoId)
 const DO_CURSO = [["planos", "modalidade(s)"], ["materias", "matéria(s)"], ["grade", "aula(s) da grade"],
-  ["turmas", "turma(s)"], ["avisos", "aviso(s)"], ["matriculas", "matrícula(s) de alunos"]];
+["turmas", "turma(s)"], ["avisos", "aviso(s)"], ["matriculas", "matrícula(s) de alunos"]];
 
 // Id novo que NUNCA coincide com o de um curso antigo: sem isso, um curso novo herdaria
 // as modalidades, matérias e matrículas que ficaram para trás de um curso apagado
@@ -1563,8 +1684,10 @@ function modalAula({ aula = null, dia = 1, inicio = "19:00", cursoId = null }) {
     const erro = modal.querySelector("#a-erro");
     if (!dur || dur < 30) { erro.textContent = "Informe uma duração de pelo menos meia hora."; erro.hidden = false; return; }
     if (ini + dur > 24 * 60) { erro.textContent = "A aula passaria da meia-noite."; erro.hidden = false; return; }
-    const dados = { cursoId: Number(campo("a-curso").value), materiaId: Number(campo("a-materia").value), dia: Number(campo("a-dia").value),
-      inicio: deMinutos(ini), fim: deMinutos(ini + dur), sala: campo("a-sala").value.trim() };
+    const dados = {
+      cursoId: Number(campo("a-curso").value), materiaId: Number(campo("a-materia").value), dia: Number(campo("a-dia").value),
+      inicio: deMinutos(ini), fim: deMinutos(ini + dur), sala: campo("a-sala").value.trim()
+    };
     const lista = db.ler("grade");
     if (aula) Object.assign(lista.find((g) => g.id === aula.id), dados);
     else lista.push({ id: db.novoId(lista), ...dados });
@@ -1579,12 +1702,12 @@ function modalTurma(cursoId, turma = null) {
     <h2>${turma ? "Editar turma" : "Nova turma"} – ${escapar(nomeDe("curso", cursoId))}</h2>
     <div class="form-modal"><label>Nome da turma <input type="text" id="t-nome" value="${escapar(turma?.nome || "")}" placeholder="Ex.: Turma 2027.1 – Manhã"></label>
       ${[["inicio", "Início"], ["fim", "Término"]].map(([k, r]) => {
-        const [ano, n] = (turma?.[k] || semestreAtual()).split(".").map(Number);
-        const opcoes = (lista, sel, texto) => lista.map((v) => `<option value="${v}" ${v === sel ? "selected" : ""}>${texto(v)}</option>`).join("");
-        return `<fieldset><legend>${r}</legend>
+    const [ano, n] = (turma?.[k] || semestreAtual()).split(".").map(Number);
+    const opcoes = (lista, sel, texto) => lista.map((v) => `<option value="${v}" ${v === sel ? "selected" : ""}>${texto(v)}</option>`).join("");
+    return `<fieldset><legend>${r}</legend>
           <select id="t-${k}-n" aria-label="Semestre">${opcoes([1, 2], n, (v) => `${v}º semestre`)}</select>
           <select id="t-${k}-a" aria-label="Ano">${opcoes(Array.from({ length: 30 }, (_, i) => 2021 + i), ano, String)}</select></fieldset>`;
-      }).join("")}</div>
+  }).join("")}</div>
     <div class="modal-acoes"><span class="espaco"></span>
       <button type="button" class="botao-texto" data-cancelar>Cancelar</button>
       <button type="button" class="botao botao-destaque" data-salvar>Salvar</button></div>`);
@@ -1643,8 +1766,10 @@ function modalMatricula({ cursoId, turmaId = 0, matricula = null }) {
         <label>Turma <select id="m-turma"><option value="0">Sem turma</option>${turmas.map((t) => `<option value="${t.id}" ${t.id === f.turmaId ? "selected" : ""}>${escapar(t.nome)}</option>`).join("")}</select></label>
       </div>
       ${materias.length ? `<fieldset class="opcoes"><legend>Matérias (quantas quiser)</legend>
-        ${materias.map((m) => { const on = f.materias.includes(m.id);
-          return `<label><input type="checkbox" value="${m.id}" ${on ? "checked" : ""}> ${escapar(m.nome)}</label>`; }).join("")}</fieldset>` : ""}
+        ${materias.map((m) => {
+            const on = f.materias.includes(m.id);
+            return `<label><input type="checkbox" value="${m.id}" ${on ? "checked" : ""}> ${escapar(m.nome)}</label>`;
+          }).join("")}</fieldset>` : ""}
       <p class="login-aviso" id="m-erro" hidden></p>` : `<p>Todos os alunos cadastrados já estão neste curso. Cadastre novos na aba “Cadastro de alunos”.</p>`}
       <div class="modal-acoes"><span class="espaco"></span>
         <button type="button" class="botao-texto" data-cancelar>Cancelar</button>
@@ -1662,8 +1787,10 @@ function modalMatricula({ cursoId, turmaId = 0, matricula = null }) {
     modal.querySelector("[data-salvar]")?.addEventListener("click", () => {
       const lista = db.ler("matriculas");
       if (matricula) Object.assign(lista.find((m) => m.id === matricula.id), { planoId: f.planoId, turmaId: f.turmaId, materias: f.materias });
-      else lista.push({ id: db.novoId(lista), alunoId: f.alunoId, cursoId, turmaId: f.turmaId, planoId: f.planoId, materias: f.materias,
-        nota: "", faltas: 0, inicio: hoje, status: "Ativa" });
+      else lista.push({
+        id: db.novoId(lista), alunoId: f.alunoId, cursoId, turmaId: f.turmaId, planoId: f.planoId, materias: f.materias,
+        nota: "", faltas: 0, inicio: hoje, status: "Ativa"
+      });
       db.salvar("matriculas", lista);
       modal.close(); abrirAbaDoEndereco();
     });
@@ -1692,8 +1819,10 @@ function modalCobrancaTurma() {
     const turmaId = Number(modal.querySelector("#c-turma").value);
     const alunos = [...new Set(db.ler("matriculas").filter((m) => m.turmaId === turmaId && m.status === "Ativa").map((m) => m.alunoId))];
     const lista = db.ler("pagamentos");
-    alunos.forEach((alunoId) => lista.push({ id: db.novoId(lista), alunoId, descricao: modal.querySelector("#c-desc").value.trim() || "Cobrança",
-      valor: Number(modal.querySelector("#c-valor").value) || 0, vencimento: modal.querySelector("#c-venc").value || hoje, status: "Rascunho" }));
+    alunos.forEach((alunoId) => lista.push({
+      id: db.novoId(lista), alunoId, descricao: modal.querySelector("#c-desc").value.trim() || "Cobrança",
+      valor: Number(modal.querySelector("#c-valor").value) || 0, vencimento: modal.querySelector("#c-venc").value || hoje, status: "Rascunho"
+    }));
     db.salvar("pagamentos", lista);
     modal.close(); abrirAbaDoEndereco();
   });
@@ -1703,15 +1832,19 @@ function modalCobrancaTurma() {
 function resultadosBusca(termo) {
   const caixa = document.createElement("div");
   caixa.innerHTML = "<h2>Resultados da busca</h2>";
-  caixa.append(tabela({ chave: "matriculas", ordenar: porNomeAluno, textoVazio: "Nenhum aluno encontrado.",
+  caixa.append(tabela({
+    chave: "matriculas", ordenar: porNomeAluno, textoVazio: "Nenhum aluno encontrado.",
     filtro: (m) => `${nomeAluno(m.alunoId)} ${nomeExibicaoAluno(m.alunoId)}`.toLowerCase().includes(termo),
     campos: [["alunoId", "Aluno", "aluno"], ["cursoId", "Curso", "curso"], ["turmaId", "Turma", "turma"], ["status", "Situação"]],
-    acoes: [{ rotulo: "Ir para a turma", fazer(m) {
-      estado.abertos.add("turma-curso-" + m.cursoId);
-      estado.turmaSelecionada = m.turmaId || null;
-      estado.cursoSemTurmaSelecionado = m.turmaId ? null : m.cursoId;
-      estado.busca = "";
-    } }] }));
+    acoes: [{
+      rotulo: "Ir para a turma", fazer(m) {
+        estado.abertos.add("turma-curso-" + m.cursoId);
+        estado.turmaSelecionada = m.turmaId || null;
+        estado.cursoSemTurmaSelecionado = m.turmaId ? null : m.cursoId;
+        estado.busca = "";
+      }
+    }]
+  }));
   return caixa;
 }
 
@@ -1736,9 +1869,9 @@ function tabelaAlunosTurma(cursoAtual, turma, planos) {
     textoVazio: "Nenhum aluno nesta turma.",
     filtro: (m) => m.cursoId === cursoAtual.id && m.turmaId === turma.id,
     campos: [["alunoId", "Aluno", "aluno", true],
-      ...(planos.length ? [["planoId", "Modalidade", planos.map((p) => [p.id, p.nome])]] : []),
-      ["horas", "Horas totais", "text", true, totalHoras],
-      ["status", "Situação", ["Ativa", "Trancada", "Concluída", "Cancelada"]]],
+    ...(planos.length ? [["planoId", "Modalidade", planos.map((p) => [p.id, p.nome])]] : []),
+    ["horas", "Horas totais", "text", true, totalHoras],
+    ["status", "Situação", ["Ativa", "Trancada", "Concluída", "Cancelada"]]],
     acoes: [{ rotulo: "Notas", fazer: (m) => modalNotas(m.id) }, { rotulo: "Boletim", fazer: (m) => modalBoletim(m.id) }],
   });
 }
@@ -1750,10 +1883,10 @@ function tabelaAlunosSemTurma(cursoAtual, turmas, planos) {
     textoVazio: "Nenhum aluno sem turma.",
     filtro: (m) => m.cursoId === cursoAtual.id && !ids.has(m.turmaId),
     campos: [["alunoId", "Aluno", "aluno", true],
-      ...(planos.length ? [["planoId", "Modalidade", planos.map((p) => [p.id, p.nome])]] : []),
-      ["horas", "Horas totais", "text", true, totalHoras],
-      ["turmaId", "Turma", [[0, "Sem turma"], ...turmas.map((t) => [t.id, t.nome])]],
-      ["status", "Situação", ["Ativa", "Trancada", "Concluída", "Cancelada"]]],
+    ...(planos.length ? [["planoId", "Modalidade", planos.map((p) => [p.id, p.nome])]] : []),
+    ["horas", "Horas totais", "text", true, totalHoras],
+    ["turmaId", "Turma", [[0, "Sem turma"], ...turmas.map((t) => [t.id, t.nome])]],
+    ["status", "Situação", ["Ativa", "Trancada", "Concluída", "Cancelada"]]],
     acoes: [{ rotulo: "Notas", fazer: (m) => modalNotas(m.id) }, { rotulo: "Boletim", fazer: (m) => modalBoletim(m.id) }],
   });
 }
@@ -2006,7 +2139,8 @@ function confirmarSaida(seguir) {
 
 /* ===== 5. MENU LATERAL ===== */
 const menuConta = document.getElementById("conta-menu");
-const minhasAbas = ABAS.filter((a) => a.tipos.includes(usuario.tipo));
+const temCantina = usuario.acessoCantina === true;
+const minhasAbas = ABAS.filter((a) => a.tipos.includes(usuario.tipo) || (temCantina && a.tipos.includes("cantina")));
 // o portal do cargo vem primeiro (e abre por padrão); "Minha conta" fica no fim
 minhasAbas.sort((a, b) => (a.grupo === "Minha conta") - (b.grupo === "Minha conta"));
 const grupos = [...new Set(minhasAbas.map((a) => a.grupo))];
@@ -2014,24 +2148,37 @@ const CARGOS = { visitante: "Visitante", aluno: "Aluno", professor: "Professor",
 const meuNumero = usuario.tipo === "aluno" && db.ler("alunos").find((a) => usuario.alunoId ? a.id === usuario.alunoId : a.email === usuario.email)?.numero;
 menuConta.dataset.tipo = usuario.tipo;
 
+const CHAVE_FECHADOS = "reinovarte:menu-fechados";
+let gruposFechados = new Set();
+try { gruposFechados = new Set(JSON.parse(localStorage.getItem(CHAVE_FECHADOS)) || []); } catch { }
+
 menuConta.innerHTML = `
   <div class="conta-menu-fixo">
     <div class="conta-perfil">
       <strong>${escapar(usuario.nome)}</strong>
-      <span>${CARGOS[usuario.tipo]}${meuNumero ? `, matrícula ${meuNumero}` : ""}</span>
+      <span>${CARGOS[usuario.tipo]}${temCantina ? " + Cantina" : ""}${meuNumero ? `, matrícula ${meuNumero}` : ""}</span>
     </div>
     <nav>${grupos.map((g) => `
-      <p class="conta-tipo">${g}</p>
-      ${minhasAbas.filter((a) => a.grupo === g).map((a) => `<a href="#${a.id}">${a.titulo}</a>`).join("")}`).join("")}
+      <details class="conta-grupo" data-grupo="${g}" ${gruposFechados.has(g) ? "" : "open"}>
+        <summary class="conta-tipo">${g}</summary>
+        <div>${minhasAbas.filter((a) => a.grupo === g).map((a) => `<a href="#${a.id}">${a.titulo}</a>`).join("")}</div>
+      </details>`).join("")}
     </nav>
     <label class="conta-menu-celular"><span>Ir para</span>
       <select>${grupos.map((g) => `<optgroup label="${g}">${minhasAbas.filter((a) => a.grupo === g)
-        .map((a) => `<option value="${a.id}">${a.titulo}</option>`).join("")}</optgroup>`).join("")}</select>
+  .map((a) => `<option value="${a.id}">${a.titulo}</option>`).join("")}</optgroup>`).join("")}</select>
     </label>
     <div class="conta-menu-rodape">
       <button class="botao-texto" id="sair">Sair</button>
     </div>
   </div>`;
+
+menuConta.addEventListener("toggle", (e) => {
+  const grupo = e.target.dataset?.grupo;
+  if (!grupo) return;
+  e.target.open ? gruposFechados.delete(grupo) : gruposFechados.add(grupo);
+  localStorage.setItem(CHAVE_FECHADOS, JSON.stringify([...gruposFechados]));
+}, true);
 
 function abrirAbaDoEndereco() {
   const atual = minhasAbas.find((a) => "#" + a.id === location.hash) || minhasAbas[0];
@@ -2045,6 +2192,6 @@ function abrirAbaDoEndereco() {
 
 menuConta.querySelector(".conta-menu-celular select").addEventListener("change", (e) => { location.hash = e.target.value; });
 window.recarregar = abrirAbaDoEndereco;
-window.addEventListener("hashchange", () => { abrirAbaDoEndereco(); window.scrollTo(0, 0); });
+window.addEventListener("hashchange", () => { abrirAbaDoEndereco(); menuConta.querySelector("a.ativo")?.closest("details").setAttribute("open", ""); window.scrollTo(0, 0); });
 document.getElementById("sair").addEventListener("click", auth.sair);
 abrirAbaDoEndereco();

@@ -333,3 +333,67 @@ test("prevents deleting an order while its online checkout remains valid", async
   assert.equal(removed.status, 409);
   assert.equal(env.DB.orders.has(order.pedidoId), true);
 });
+
+test("adicional acessoCantina libera os pedidos sem mudar o tipo da conta", async (t) => {
+  const original = globalThis.fetch;
+  t.after(() => { globalThis.fetch = original; });
+  globalThis.fetch = async () => Response.json({ fields: { tipo: { stringValue: "professor" }, acessoCantina: { booleanValue: true } } });
+  const env = {
+    SITE_URL: "https://exemplo.com", FIREBASE_PROJECT_ID: "x",
+    DB: { prepare: () => ({ all: async () => ({ results: [] }) }) },
+  };
+  const token = `a.${Buffer.from(JSON.stringify({ sub: "u1" })).toString("base64url")}.b`;
+  const resposta = await worker.fetch(new Request("https://api.exemplo.com/api/cantina/admin/orders", {
+    headers: { Authorization: `Bearer ${token}` },
+  }), env);
+  assert.equal(resposta.status, 200);
+});
+
+test("marca pedido como pronto", async (t) => {
+  const original = globalThis.fetch;
+  t.after(() => { globalThis.fetch = original; });
+  globalThis.fetch = async () => Response.json({ fields: { tipo: { stringValue: "cantina" } } });
+  const env = {
+    SITE_URL: "https://exemplo.com", FIREBASE_PROJECT_ID: "x",
+    DB: { prepare: () => ({ bind: () => ({ run: async () => ({ meta: { changes: 1 } }) }) }) },
+  };
+  const token = `a.${Buffer.from(JSON.stringify({ sub: "u1" })).toString("base64url")}.b`;
+  const resposta = await worker.fetch(new Request("https://api.exemplo.com/api/cantina/admin/orders/ready", {
+    method: "POST", headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ pedidoId: "a".repeat(32), pronto: true }),
+  }), env);
+  assert.equal(resposta.status, 200);
+});
+
+test("aluno paga o preço de aluno cadastrado em reais", async (t) => {
+  const original = globalThis.fetch;
+  t.after(() => { globalThis.fetch = original; });
+  globalThis.fetch = async (url) => Response.json(String(url).includes("/produtosCantina")
+    ? { documents: [{ fields: { id: { integerValue: "1" }, nome: { stringValue: "Bolo" }, preco: { integerValue: "6" }, precoAluno: { doubleValue: 4.5 } } }] }
+    : { fields: { tipo: { stringValue: "aluno" } } });
+  const env = {
+    SITE_URL: "https://exemplo.com", FIREBASE_PROJECT_ID: "x",
+    DB: { prepare: () => ({ bind: () => ({ run: async () => ({}) }) }) },
+  };
+  const token = `a.${Buffer.from(JSON.stringify({ sub: "u1" })).toString("base64url")}.b`;
+  const resposta = await worker.fetch(new Request("https://api.exemplo.com/api/cantina/orders", {
+    method: "POST", headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ nome: "Ana", metodo: "dinheiro", itens: [{ produtoId: 1, quantidade: 2 }] }),
+  }), env);
+  assert.equal((await resposta.json()).totalCentavos, 900);
+});
+
+test("massa sem molho e proteína é recusada", async (t) => {
+  const original = globalThis.fetch;
+  t.after(() => { globalThis.fetch = original; });
+  globalThis.fetch = async (url) => Response.json(String(url).includes("/produtosCantina")
+    ? { documents: [{ fields: { id: { integerValue: "1" }, nome: { stringValue: "Penne" }, preco: { integerValue: "15" }, etapa: { stringValue: "massa" } } }] }
+    : { fields: { tipo: { stringValue: "aluno" } } });
+  const token = `a.${Buffer.from(JSON.stringify({ sub: "u1" })).toString("base64url")}.b`;
+  const resposta = await worker.fetch(new Request("https://api.exemplo.com/api/cantina/orders", {
+    method: "POST", headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ nome: "Ana", metodo: "dinheiro", itens: [{ produtoId: 1, quantidade: 1 }] }),
+  }), { SITE_URL: "https://exemplo.com", FIREBASE_PROJECT_ID: "x" });
+  assert.equal(resposta.status, 400);
+  assert.match((await resposta.json()).error, /macarrão/);
+});

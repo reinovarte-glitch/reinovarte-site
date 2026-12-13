@@ -5,10 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Cantina | Teatro-Escola (Re)InovArte</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://www.gstatic.com">
+  <link rel="preconnect" href="https://firestore.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=Literata:wght@400;600&display=swap" rel="stylesheet">
   <link rel="icon" href="img/favicon.png" type="image/png">
   <meta name="theme-color" content="#FF9500">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="img/icone-192.png">
 </head>
 <body>
   <div id="header-global"></div>  <!-- preenchido por partials/header.js -->
@@ -19,13 +23,20 @@
       <p class="cantina-etiqueta">Retirada no balcão</p>
       <h1>Cantina</h1>
       <p class="cantina-intro">Escolha seus produtos e faça o pedido para retirar no balcão.</p>
-      <p class="cantina-aviso">Os pagamentos online são reais. A InfinitePay não oferece ambiente de homologação.</p>
 
+      <p id="cantina-carregando"></p>
       <div id="cantina-login" class="cantina-mensagem" hidden></div>
       <form id="cantina-form" hidden>
-        <div id="cantina-catalogo" class="cantina-catalogo"></div>
-        <p id="cantina-desconto" class="cantina-desconto" hidden></p>
-        <div class="cantina-dados-pedido">
+        <div class="cantina-loja">
+          <input id="cantina-busca" type="search" placeholder="Buscar no cardápio" aria-label="Buscar no cardápio">
+          <nav id="cantina-categorias" class="cantina-categorias" aria-label="Categorias" hidden></nav>
+          <p id="cantina-desconto" class="cantina-desconto" hidden></p>
+          <div id="cantina-catalogo" class="cantina-catalogo"></div>
+        </div>
+        <aside class="cantina-dados-pedido" id="cantina-sacola">
+          <h2>Sua sacola</h2>
+          <ul id="cantina-itens" class="cantina-itens"></ul>
+          <p id="cantina-falta" class="cantina-desconto" role="status" hidden></p>
           <div class="cantina-pedido-campos">
             <label for="cantina-nome">Nome do cliente
               <input id="cantina-nome" name="nome" type="text" maxlength="100" autocomplete="name" required>
@@ -45,7 +56,8 @@
             <div class="cantina-total"><span>Total</span><strong id="cantina-total">R$ 0,00</strong></div>
             <button class="botao botao-destaque" type="submit">Fazer pedido</button>
           </div>
-        </div>
+        </aside>
+        <a href="#cantina-sacola" id="cantina-barra" class="cantina-barra" hidden></a>
       </form>
       <div id="cantina-status" class="cantina-mensagem" role="status" aria-live="polite" hidden></div>
     </section>
@@ -55,6 +67,6 @@
   <script src="partials/footer.js"></script>
 
   <script src="js/dados.js"></script>
-  <script src="js/firebase.js" data-depois="js/cantina.js"></script>
+  <script src="js/firebase.js" data-depois="js/cantina.js" data-colecoes="produtosCantina,categoriasCantina"></script>
 </body>
 </html>
